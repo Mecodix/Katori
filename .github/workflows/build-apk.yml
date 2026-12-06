@@ -22,11 +22,11 @@ jobs:
         with:
           gradle-version: 8.10.2
 
-      - name: Build Debug APK
+      - name: Build Release APK
         working-directory: katori-android
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleRelease --no-daemon --compression-level: 0
 
       - uses: actions/upload-artifact@v4
         with:
-          name: katori-ifct2017-debug-apk
-          path: katori-android/app/build/outputs/apk/debug/app-debug.apk
+          name: katori-ifct2017-release-apk
+          path: katori-android/app/build/outputs/apk/release/app-release.apk
