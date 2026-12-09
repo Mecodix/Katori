@@ -103,6 +103,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Full-Screen Edge-to-Edge Day Nutrition Breakdown.
@@ -382,10 +386,28 @@ private fun NutrientContributorsDialog(
 ) {
     val p = LocalKatoriPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+
+    fun dismissThen(after: () -> Unit) {
+        if (isDismissing) return
+        isDismissing = true
+        scope.launch {
+            try {
+                sheetState.hide()
+            } finally {
+                after()
+            }
+        }
+    }
+
     val totalVal = ui.thaliTotals[meta.code] ?: 0.0
     val totalFmt = IfctMath.formatNutrient(meta.code, totalVal, meta, ui.useKcal)
     val commonName = IfctMath.commonNutrientName(meta.code, meta.name)
     val chemSub = IfctMath.chemicalNutrientSub(meta.code)
+    val rdaInfo = remember(meta.code, totalVal, ui.profileKey, ui.useKcal, ui.rdaStandard) {
+        IfctMath.getRdaInfo(meta.code, totalVal, meta, ui.profileKey, ui.useKcal)
+    }
 
     val contributors = remember(meta.code, ui.thali) {
         ui.thali.mapNotNull { entry ->
@@ -395,6 +417,9 @@ private fun NutrientContributorsDialog(
             Triple(f, entry.grams, v)
         }.sortedByDescending { it.third }
     }
+
+    var barsVisible by remember(meta.code) { mutableStateOf(false) }
+    LaunchedEffect(meta.code) { barsVisible = true }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -408,8 +433,7 @@ private fun NutrientContributorsDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
+                .padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -423,11 +447,17 @@ private fun NutrientContributorsDialog(
                 Text(
                     text = buildString {
                         append("Total: ${totalFmt.value} ${totalFmt.unit}")
+                        if (rdaInfo != null && rdaInfo.targetStr.isNotEmpty()) {
+                            append(" / ${rdaInfo.targetStr} (${rdaInfo.pctStr})")
+                        } else if (rdaInfo?.ulStr != null) {
+                            append(" / ${rdaInfo.ulStr} UL")
+                        }
+                        if (rdaInfo?.overUl == true) append(" (Over UL)")
                         if (chemSub != null) append(", $chemSub")
                     },
                     fontFamily = KatoriFonts.Manrope,
                     fontSize = 13.5.sp,
-                    color = p.inkSub
+                    color = if (rdaInfo?.overUl == true) p.danger else p.inkSub
                 )
             }
 
@@ -440,23 +470,28 @@ private fun NutrientContributorsDialog(
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             } else {
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 320.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .heightIn(max = 340.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    contributors.forEach { (food, grams, v) ->
+                    items(contributors, key = { it.first.code }) { (food, grams, v) ->
                         val share = if (totalVal > 0.0) (v / totalVal).toFloat().coerceIn(0f, 1f) else 0f
                         val sharePct = (share * 100f).roundToInt()
+                        val shareLabel = if (share > 0f && sharePct == 0) "<1%" else "$sharePct%"
+                        val animShare by animateFloatAsState(
+                            targetValue = if (barsVisible) share.coerceAtLeast(0.03f) else 0f,
+                            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                            label = "contribBar_${food.code}"
+                        )
                         val vFmt = IfctMath.formatNutrient(meta.code, v, meta, ui.useKcal)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onInspectFood(food, grams) }
-                                .padding(vertical = 3.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { dismissThen { onInspectFood(food, grams) } }
+                                .padding(horizontal = 6.dp, vertical = 6.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -478,14 +513,23 @@ private fun NutrientContributorsDialog(
                                         items = listOf(IfctMath.formatQuantity(food, grams), "${vFmt.value} ${vFmt.unit}")
                                     )
                                 }
-                                Text(
-                                    text = "$sharePct%",
-                                    fontFamily = KatoriFonts.Mono,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp,
-                                    letterSpacing = (-0.3).sp,
-                                    color = p.acc
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = shareLabel,
+                                        fontFamily = KatoriFonts.Mono,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        letterSpacing = (-0.3).sp,
+                                        color = p.acc
+                                    )
+                                    Spacer(Modifier.width(2.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = p.inkDim.copy(alpha = 0.65f),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(6.dp))
                             Box(
@@ -497,7 +541,7 @@ private fun NutrientContributorsDialog(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(share.coerceAtLeast(0.03f))
+                                        .fillMaxWidth(animShare)
                                         .height(4.dp)
                                         .clip(RoundedCornerShape(50))
                                         .background(p.acc)
@@ -514,14 +558,14 @@ private fun NutrientContributorsDialog(
             ) {
                 KatoriChip(
                     backgroundColor = p.tonal2,
-                    onClick = onDismiss,
+                    onClick = { dismissThen(onDismiss) },
                     modifier = Modifier.weight(1f).height(42.dp)
                 ) {
                     Text("Close", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.inkSub)
                 }
                 KatoriChip(
                     active = true,
-                    onClick = onOpenLeaderboard,
+                    onClick = { dismissThen(onOpenLeaderboard) },
                     modifier = Modifier.weight(1f).height(42.dp)
                 ) {
                     Text("Top Foods →", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.accInk)

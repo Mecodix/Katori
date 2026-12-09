@@ -129,6 +129,8 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 @Composable
 fun KatoriAppRoot(
@@ -1371,6 +1373,19 @@ private fun AppearanceDialog(
 ) {
     val p = LocalKatoriPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+    fun closeSheet() {
+        if (isDismissing) return
+        isDismissing = true
+        scope.launch {
+            try {
+                sheetState.hide()
+            } finally {
+                onDismiss()
+            }
+        }
+    }
     val modes = listOf("dimmed" to "Obsidian", "oled" to "OLED", "light" to "Linen")
     val modeIdx = modes.indexOfFirst { it.first == themeMode }.let { if (it >= 0) it else 0 }
 
@@ -1386,8 +1401,7 @@ private fun AppearanceDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+                .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Row(
@@ -1396,7 +1410,7 @@ private fun AppearanceDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Appearance", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
-                TextButton(onClick = onDismiss) {
+                TextButton(onClick = { closeSheet() }) {
                     Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
             }

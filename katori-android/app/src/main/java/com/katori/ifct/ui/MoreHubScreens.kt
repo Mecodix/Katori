@@ -151,6 +151,8 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Dynamic, Decluttered "More" Hub:
@@ -567,6 +569,20 @@ fun MoreHubScreen(
     // Clean Backup & Sync Modal (triggered from More -> Backup & Sync row)
     if (showBackupModal) {
         val backupSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val backupScope = rememberCoroutineScope()
+        var backupDismissing by remember { mutableStateOf(false) }
+        fun closeBackupSheet(after: () -> Unit = {}) {
+            if (backupDismissing) return
+            backupDismissing = true
+            backupScope.launch {
+                try {
+                    backupSheetState.hide()
+                } finally {
+                    showBackupModal = false
+                    after()
+                }
+            }
+        }
         ModalBottomSheet(
             onDismissRequest = { showBackupModal = false },
             sheetState = backupSheetState,
@@ -579,8 +595,7 @@ fun MoreHubScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+                    .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(
@@ -589,7 +604,7 @@ fun MoreHubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Backup & Sync", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
-                    TextButton(onClick = { showBackupModal = false }) {
+                    TextButton(onClick = { closeBackupSheet() }) {
                         Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                     }
                 }
@@ -713,8 +728,7 @@ fun MoreHubScreen(
                         KatoriChip(
                             backgroundColor = p.tonal1,
                             onClick = {
-                                showBackupModal = false
-                                showPasteBackupDialog = true
+                                closeBackupSheet { showPasteBackupDialog = true }
                             },
                             modifier = Modifier.weight(1f).height(38.dp)
                         ) {
@@ -767,6 +781,19 @@ fun MoreHubScreen(
     // Clean Databases & Guidelines Modal (triggered from slim utility row)
     if (showDbModal) {
         val dbSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val dbScope = rememberCoroutineScope()
+        var dbDismissing by remember { mutableStateOf(false) }
+        fun closeDbSheet() {
+            if (dbDismissing) return
+            dbDismissing = true
+            dbScope.launch {
+                try {
+                    dbSheetState.hide()
+                } finally {
+                    showDbModal = false
+                }
+            }
+        }
         ModalBottomSheet(
             onDismissRequest = { showDbModal = false },
             sheetState = dbSheetState,
@@ -779,8 +806,7 @@ fun MoreHubScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+                    .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -789,7 +815,7 @@ fun MoreHubScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Databases & Guidelines", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
-                    TextButton(onClick = { showDbModal = false }) {
+                    TextButton(onClick = { closeDbSheet() }) {
                         Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                     }
                 }
