@@ -12,8 +12,8 @@ android {
         applicationId = "com.katori.ifct"
         minSdk = 26
         targetSdk = 35
-        versionCode = 68
-        versionName = "6.4.1"
+        versionCode = 69
+        versionName = "6.4.2"
 
         vectorDrawables {
             useSupportLibrary = true

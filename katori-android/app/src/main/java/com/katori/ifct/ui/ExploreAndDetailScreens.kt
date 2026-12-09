@@ -153,7 +153,7 @@ fun ThaliDetailScreen(
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
                 SubRouteHeader(
                     title = "Full Day Nutrition",
                     subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal   ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else "${ui.thali.size} foods logged   ${IfctConstants.rdaStandardMeta(ui.rdaStandard).shortLabel}",
@@ -600,6 +600,8 @@ fun ExploreScreen(
         }
     }
 
+    val isScrolled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -1031,6 +1033,8 @@ fun ExploreScreen(
             )
         }
     }
+    TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = isScrolled)
+    }
 }
 
 /** Crisp architectural spring-sliding switcher for Overview | All Nutrients. */
@@ -1108,8 +1112,7 @@ fun SubRouteHeader(
     val p = LocalKatoriPalette.current
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

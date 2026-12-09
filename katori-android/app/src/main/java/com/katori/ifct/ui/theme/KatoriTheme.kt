@@ -461,7 +461,7 @@ fun FoodMetaText(
 @Composable
 fun TopScrollFade(
     modifier: Modifier = Modifier,
-    height: Dp = 14.dp,
+    height: Dp = 32.dp,
     visible: Boolean = true
 ) {
     val fadeAlpha by animateFloatAsState(
@@ -480,7 +480,8 @@ fun TopScrollFade(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
                         0.0f to p.bg,
-                        0.45f to p.bg.copy(alpha = 0.58f),
+                        0.32f to p.bg.copy(alpha = 0.90f),
+                        0.68f to p.bg.copy(alpha = 0.42f),
                         1.0f to Color.Transparent
                     )
                 )

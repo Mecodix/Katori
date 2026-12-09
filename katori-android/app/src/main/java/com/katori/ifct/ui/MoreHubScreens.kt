@@ -251,7 +251,7 @@ fun MoreHubScreen(
     }
 
     val moreListState = rememberLazyListState()
-    val moreScrolled = moreListState.firstVisibleItemIndex > 0 || moreListState.firstVisibleItemScrollOffset > 12
+    val moreScrolled = moreListState.firstVisibleItemIndex > 0 || moreListState.firstVisibleItemScrollOffset > 2
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -559,7 +559,7 @@ fun MoreHubScreen(
 
         TopScrollFade(
             modifier = Modifier.align(Alignment.TopCenter),
-            height = statusTop + 14.dp,
+            height = statusTop + 28.dp,
             visible = moreScrolled
         )
     }
@@ -1035,7 +1035,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
                 SubRouteHeader(
                     title = "Top Foods",
                     subtitle = null,
@@ -1403,7 +1403,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             }
         }
             }
-            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = lbListState.firstVisibleItemIndex > 0 || lbListState.firstVisibleItemScrollOffset > 10)
+            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = lbListState.firstVisibleItemIndex > 0 || lbListState.firstVisibleItemScrollOffset > 2)
         }
     }
 }
@@ -1570,7 +1570,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
                 SubRouteHeader(
                     title = when {
                         !showEditor -> "Custom Foods"
@@ -1727,7 +1727,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     }
                 }
                 }
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2)
             }
         } else {
             // BORDERLESS EDITORIAL CUSTOM FOOD EDITOR (Unified #0F0F0E Canvas + Pinned Primary CTA)
@@ -2041,7 +2041,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     }
                 }
 
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2)
 
                 // 3. Pinned Primary CTA at Bottom with Subtle Gradient Fade
                 Box(
@@ -2383,7 +2383,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
                 SubRouteHeader(
                     title = "Daily Targets",
                     subtitle = IfctConstants.rdaStandardMeta(ui.rdaStandard).let { rda -> if (bp.usePersonal) "Mifflin-St Jeor   ${rda.shortLabel}" else "${rda.label} Reference" },
@@ -2979,7 +2979,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 }
 
             }
-            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
+            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2)
         }
     }
 

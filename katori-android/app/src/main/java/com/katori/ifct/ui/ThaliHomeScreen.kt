@@ -165,6 +165,8 @@ fun ThaliHomeScreen(
     val bowlFill = (rawKcal.toFloat() / kcalTarget.toFloat()).coerceIn(0f, 1f)
     val goalReached = microPct >= 75 || rawKcal >= kcalTarget || protG >= targets.proteinG
 
+    val isScrolled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -620,6 +622,8 @@ fun ThaliHomeScreen(
                 }
             }
         }
+    }
+    TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = isScrolled)
     }
 }
 
