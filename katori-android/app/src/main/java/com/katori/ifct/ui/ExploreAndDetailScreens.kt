@@ -1,0 +1,1638 @@
+package com.katori.ifct.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.katori.ifct.model.ChapterSpec
+import com.katori.ifct.model.FoodItem
+import com.katori.ifct.model.IfctConstants
+import com.katori.ifct.model.IfctDatabase
+import com.katori.ifct.model.IfctMath
+import com.katori.ifct.model.NutrientMeta
+import com.katori.ifct.model.RatioCardData
+import com.katori.ifct.ui.theme.FoodMetaText
+import com.katori.ifct.ui.theme.KatoriBowlArc
+import com.katori.ifct.ui.theme.KatoriChip
+import com.katori.ifct.ui.theme.KatoriFonts
+import com.katori.ifct.ui.theme.KatoriSurface
+import com.katori.ifct.ui.theme.LocalKatoriPalette
+import com.katori.ifct.ui.theme.TopScrollFade
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/**
+ * Full-Screen Edge-to-Edge Day Nutrition Breakdown.
+ * Scrolls cleanly behind transparent status & navigation bars.
+ * Tapping any nutrient shows exactly which foods in your Thali contribute to it!
+ */
+@Composable
+fun ThaliDetailScreen(
+    ui: KatoriUiState,
+    vm: KatoriViewModel
+) {
+    val p = LocalKatoriPalette.current
+    val db = ui.db ?: return
+    var inspectingNutrient by remember { mutableStateOf<NutrientMeta?>(null) }
+
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    val targets = IfctMath.effectiveTargets(ui.profileKey, ui.bodyProfile)
+    val kcalTarget = targets.kcalTarget
+    val totalKj = ui.thaliTotals["enerc"] ?: 0.0
+    val totalKcal = (totalKj / 4.184).roundToInt()
+    val protG = ui.thaliTotals["protcnt"] ?: 0.0
+    val carbG = ui.thaliTotals["choavldf"] ?: 0.0
+    val fatG = ui.thaliTotals["fatce"] ?: 0.0
+    val macroCal = protG * 4.0 + carbG * 4.0 + fatG * 9.0
+    val pPct = if (macroCal > 0) ((protG * 4.0 / macroCal) * 100.0).roundToInt() else 0
+    val cPct = if (macroCal > 0) ((carbG * 4.0 / macroCal) * 100.0).roundToInt() else 0
+    val fPct = if (macroCal > 0) (100 - pPct - cPct).coerceAtLeast(0) else 0
+    val totalMicros = IfctConstants.CORE_MICROS.size
+    val microPct = ui.microScorePct
+    val bowlFill = (totalKcal.toFloat() / kcalTarget.toFloat()).coerceIn(0f, 1f)
+    val goalReached = microPct >= 75 || totalKcal >= kcalTarget || protG >= targets.proteinG
+    var insightsExpanded by remember { mutableStateOf(false) }
+
+    val detailListState = rememberLazyListState()
+    val isScrolled = detailListState.firstVisibleItemIndex > 0 || detailListState.firstVisibleItemScrollOffset > 40
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(p.bg)
+    ) {
+        // Slim Sticky Top Bar (reveals total kcal once hero scrolls away)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(p.bg)
+                .statusBarsPadding()
+        ) {
+            Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                SubRouteHeader(
+                    title = "Full Day Nutrition",
+                    subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal   ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else "${ui.thali.size} foods logged",
+                    onBack = { vm.navigateBack() }
+                )
+            }
+
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                state = detailListState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 8.dp, bottom = navBottom + 36.dp)
+            ) {
+
+        // Open-canvas Hero synced with Daily Thali (same Fraunces + / target kcal + functional steaming bowl)
+        item(key = "detail_hero") {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = String.format(Locale.US, "%,d", totalKcal),
+                                style = TextStyle(
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 44.sp,
+                                    lineHeight = 46.sp,
+                                    letterSpacing = (-1.5).sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = p.ink
+                                )
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "/ ${String.format(Locale.US, "%,d", kcalTarget)} kcal",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = p.inkDim,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        FoodMetaText(
+                            items = listOf("Micronutrients ${ui.microScorePct}% (${ui.microsMetCount}/$totalMicros)")
+                        )
+                    }
+                    KatoriBowlArc(
+                        protPct = pPct,
+                        carbPct = cPct,
+                        fatPct = fPct,
+                        hasData = macroCal > 0.0,
+                        fillFraction = bowlFill,
+                        goalReached = goalReached,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                MacroHairlineStrip(protG, pPct, carbG, cPct, fatG, fPct)
+            }
+            Spacer(Modifier.height(20.dp))
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.75.dp, color = p.sep)
+        }
+
+        // Consolidated Collapsible Absorption & Pairing Insights (Unified canvas + subtle left-accent bars)
+        if (ui.bioNudges.isNotEmpty()) {
+            item(key = "detail_insights") {
+                val hasWarning = ui.bioNudges.any { it.isWarning }
+                val accentColor = if (hasWarning) p.danger else p.warn
+                val headerTitle = if (hasWarning) {
+                    "Alerts & Pairing Insights (${ui.bioNudges.size})"
+                } else {
+                    "Absorption & Pairing Insights (${ui.bioNudges.size})"
+                }
+                val chevronRot: Float by animateFloatAsState(
+                    targetValue = if (insightsExpanded) 180f else 0f,
+                    animationSpec = tween(200),
+                    label = "insightsChev"
+                )
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { insightsExpanded = !insightsExpanded }
+                            .padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(accentColor)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = headerTitle,
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = p.ink
+                            )
+                            if (!insightsExpanded) {
+                                Text(
+                                    text = ui.bioNudges.joinToString(", ") { it.title },
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontSize = 12.5.sp,
+                                    color = p.inkDim,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ExpandMore,
+                            contentDescription = "Toggle insights",
+                            tint = p.inkSub,
+                            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevronRot }
+                        )
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = insightsExpanded,
+                        enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
+                        exit = fadeOut(tween(130)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            ui.bioNudges.forEach { nudge ->
+                                val barColor = if (nudge.isWarning) p.danger else p.warn
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(top = 3.dp)
+                                            .width(2.5.dp)
+                                            .height(34.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(barColor.copy(alpha = 0.85f))
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = nudge.title,
+                                            fontFamily = KatoriFonts.Manrope,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp,
+                                            color = barColor
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = nudge.body,
+                                            fontFamily = KatoriFonts.Manrope,
+                                            fontSize = 13.5.sp,
+                                            lineHeight = 17.sp,
+                                            color = p.inkSub
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.75.dp, color = p.sep)
+            }
+        }
+
+        item(key = "detail_ratios") {
+            RatioHorizontalStrip(ui.thaliRatios, horizontalPadding = 20.dp)
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // Edge-to-Edge Full-Width Nutrient Ledger (Zero side borders!)
+        edgeToEdgeNutrientAccordions(
+            db = db,
+            getValue = { ui.thaliTotals[it] ?: 0.0 },
+            openChapters = ui.openDetailChapters,
+            hideZeros = ui.hideZeros,
+            profileKey = ui.profileKey,
+            useKcal = ui.useKcal,
+            onToggleChapter = { vm.toggleChapter(it, isDetail = true) },
+            onTapNutrient = { code -> inspectingNutrient = db.nutrientsByCode[code] }
+        )
+            }
+            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+        }
+    }
+
+    // Food Contributors Breakdown Dialog when tapping any nutrient in Full Day Nutrition
+    inspectingNutrient?.let { meta ->
+        NutrientContributorsDialog(
+            meta = meta,
+            ui = ui,
+            onDismiss = { inspectingNutrient = null },
+            onInspectFood = { food, grams ->
+                inspectingNutrient = null
+                vm.openFoodInExplore(food.code, grams)
+            },
+            onOpenLeaderboard = {
+                inspectingNutrient = null
+                vm.openLeaderboardForNutrient(meta.code)
+            }
+        )
+    }
+}
+
+@Composable
+private fun NutrientContributorsDialog(
+    meta: NutrientMeta,
+    ui: KatoriUiState,
+    onDismiss: () -> Unit,
+    onInspectFood: (FoodItem, Int) -> Unit,
+    onOpenLeaderboard: () -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    val totalVal = ui.thaliTotals[meta.code] ?: 0.0
+    val totalFmt = IfctMath.formatNutrient(meta.code, totalVal, meta, ui.useKcal)
+    val commonName = IfctMath.commonNutrientName(meta.code, meta.name)
+    val chemSub = IfctMath.chemicalNutrientSub(meta.code)
+
+    val contributors = remember(meta.code, ui.thali) {
+        ui.thali.mapNotNull { entry ->
+            val f = ui.foodsByCode[entry.code] ?: return@mapNotNull null
+            val v = IfctMath.scaledValue(f, meta.code, entry.grams)
+            if (v <= 0.0) return@mapNotNull null
+            Triple(f, entry.grams, v)
+        }.sortedByDescending { it.third }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = p.tonal1,
+        titleContentColor = p.ink,
+        title = {
+            Column {
+                Text(
+                    text = commonName,
+                    fontFamily = KatoriFonts.Signature,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp,
+                    color = p.ink
+                )
+                Text(
+                    text = buildString {
+                        append("Total: ${totalFmt.value} ${totalFmt.unit}")
+                        if (chemSub != null) append(", $chemSub")
+                    },
+                    fontFamily = KatoriFonts.Manrope,
+                    fontSize = 13.5.sp,
+                    color = p.inkSub
+                )
+            }
+        },
+        text = {
+            if (contributors.isEmpty()) {
+                Text(
+                    text = "None of your planned foods contain this nutrient.",
+                    fontFamily = KatoriFonts.Manrope,
+                    fontSize = 14.sp,
+                    color = p.inkSub
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    contributors.forEach { (food, grams, v) ->
+                        val share = if (totalVal > 0.0) (v / totalVal).toFloat().coerceIn(0f, 1f) else 0f
+                        val sharePct = (share * 100f).roundToInt()
+                        val vFmt = IfctMath.formatNutrient(meta.code, v, meta, ui.useKcal)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onInspectFood(food, grams) }
+                                .padding(vertical = 3.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = food.name,
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = p.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    FoodMetaText(
+                                        items = listOf(IfctMath.formatQuantity(food, grams), "${vFmt.value} ${vFmt.unit}")
+                                    )
+                                }
+                                Text(
+                                    text = "$sharePct%",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = p.acc
+                                )
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(p.track)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(share.coerceAtLeast(0.03f))
+                                        .height(3.5.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(p.acc)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onOpenLeaderboard) {
+                Text("Top Foods →", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+            }
+        }
+    )
+}
+
+/**
+ * Architectural Editorial Food Explorer:
+ * - "In Thali" badge if already logged
+ * - Horizontal scrollable regional names
+ * - Context-aware portion presets (oil tsp/tbsp, eggs, milk glass, whey scoop, katori)
+ * - Centered easy-tap inline quantity stepper
+ * - Edge-to-edge All Nutrients ledger
+ */
+@Composable
+fun ExploreScreen(
+    ui: KatoriUiState,
+    vm: KatoriViewModel,
+    bottomPadding: PaddingValues
+) {
+    val p = LocalKatoriPalette.current
+    val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
+    val db = ui.db ?: return
+    val food = ui.foodsByCode[ui.selectedCode] ?: ui.allFoods.firstOrNull() ?: return
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) focusManager.clearFocus()
+    }
+
+    val existingEntry = ui.thali.firstOrNull { it.code == food.code }
+    val presets = remember(food.code) { IfctMath.portionPresetsForFood(food) }
+
+    val energyRaw = IfctMath.scaledValue(food, "enerc", ui.grams)
+    val energyFmt = IfctMath.formatNutrient("enerc", energyRaw, db.nutrientsByCode["enerc"], ui.useKcal)
+    val altEnergyFmt = IfctMath.formatNutrient("enerc", energyRaw, db.nutrientsByCode["enerc"], !ui.useKcal)
+    val protG = IfctMath.scaledValue(food, "protcnt", ui.grams)
+    val carbG = IfctMath.scaledValue(food, "choavldf", ui.grams)
+    val fatG = IfctMath.scaledValue(food, "fatce", ui.grams)
+    val fiberG = IfctMath.scaledValue(food, "fibtg", ui.grams)
+    val waterG = IfctMath.scaledValue(food, "water", ui.grams)
+    val macroCal = protG * 4.0 + carbG * 4.0 + fatG * 9.0
+    val pPct = if (macroCal > 0) ((protG * 4.0 / macroCal) * 100.0).roundToInt() else 0
+    val cPct = if (macroCal > 0) ((carbG * 4.0 / macroCal) * 100.0).roundToInt() else 0
+    val fPct = if (macroCal > 0) (100 - pPct - cPct).coerceAtLeast(0) else 0
+
+    val regional = remember(food.code) { IfctMath.parseLanguages(food.localNames) }
+    val nonZeroCount = remember(food.code, db) {
+        db.nutrients.count { it.code !in IfctConstants.HIDDEN_AGGREGATE_CODES && (food.values[it.code] ?: 0.0) > 0.0 }
+    }
+
+    val standouts = remember(food.code, ui.grams, ui.profileKey, ui.bodyProfile, ui.rulesVersion, ui.useKcal) {
+        db.nutrients.mapNotNull { meta ->
+            if (meta.code in IfctConstants.HIDDEN_AGGREGATE_CODES ||
+                meta.chapter == "amino" || meta.code == "enerc" || meta.code == "water" || meta.code == "na" ||
+                meta.code == "protcnt" || meta.code == "choavldf" || meta.code == "fatce"
+            ) {
+                return@mapNotNull null
+            }
+            val v = IfctMath.scaledValue(food, meta.code, ui.grams)
+            if (v <= 0.0) return@mapNotNull null
+            val rda = IfctMath.getRdaInfo(meta.code, v, meta, ui.profileKey, ui.useKcal)
+            val pct = rda?.pct ?: return@mapNotNull null
+            if (pct < 8.0) return@mapNotNull null
+            Triple(meta, v, rda)
+        }.sortedByDescending { it.third.pct ?: 0.0 }.take(6)
+    }
+
+    val ratios = remember(food.code, ui.grams, ui.profileKey, ui.bodyProfile, ui.rulesVersion, ui.useKcal) {
+        IfctMath.computeRatios(db.nutrientsByCode, ui.profileKey, ui.useKcal) {
+            IfctMath.scaledValue(food, it, ui.grams)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { focusManager.clearFocus() },
+        contentPadding = PaddingValues(
+            top = 16.dp,
+            bottom = bottomPadding.calculateBottomPadding() + 108.dp
+        )
+    ) {
+        item(key = "exp_header") {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = food.groupName.uppercase(Locale.US),
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = p.inkDim,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Text(
+                            text = IfctMath.getDietLabel(food.tags).uppercase(Locale.US),
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp,
+                            letterSpacing = 0.8.sp,
+                            color = p.inkDim.copy(alpha = 0.7f),
+                            maxLines = 1
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(p.tonal1)
+                                .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    vm.openCustomEditorWithCopy(food)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.EditNote, "Customize food", tint = p.inkSub, modifier = Modifier.size(18.dp))
+                        }
+                    if (existingEntry != null) {
+                        val changed = existingEntry.grams != ui.grams
+                        KatoriChip(
+                            backgroundColor = if (changed) p.acc else p.good.copy(alpha = 0.18f),
+                            onClick = {
+                                focusManager.clearFocus()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.addToThali(food.code, ui.grams)
+                            },
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (!changed) {
+                                    Icon(Icons.Rounded.Check, null, tint = p.good, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Text(
+                                    text = if (changed) "Update ${IfctMath.formatQuantity(food, ui.grams)}" else "Logged ${IfctMath.formatQuantity(food, existingEntry.grams)}",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.5.sp,
+                                    color = if (changed) p.accInk else p.good
+                                )
+                            }
+                        }
+                    } else {
+                        KatoriChip(
+                            active = true,
+                            onClick = {
+                                focusManager.clearFocus()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.addToThali(food.code, ui.grams)
+                            },
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Text(
+                                text = "+ Log",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp,
+                                color = p.accInk,
+                                modifier = Modifier.padding(horizontal = 13.dp)
+                            )
+                        }
+                    }
+                    }
+                }
+
+                val styledTitle = remember(food.name, p.ink, p.inkDim) {
+                    val parenIdx = food.name.indexOf('(')
+                    val commaIdx = food.name.indexOf(',')
+                    val splitIdx = when {
+                        parenIdx > 0 -> parenIdx
+                        commaIdx > 0 -> commaIdx
+                        else -> -1
+                    }
+                    buildAnnotatedString {
+                        if (splitIdx > 0) {
+                            val mainPart = food.name.substring(0, splitIdx).trimEnd()
+                            val qualPart = food.name.substring(splitIdx)
+                            withStyle(
+                                SpanStyle(
+                                    fontFamily = KatoriFonts.Signature,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 26.sp,
+                                    color = p.ink
+                                )
+                            ) { append(mainPart) }
+                            if (parenIdx > 0) append(" ")
+                            withStyle(
+                                SpanStyle(
+                                    fontFamily = KatoriFonts.Signature,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 18.sp,
+                                    color = p.inkDim
+                                )
+                            ) { append(qualPart) }
+                        } else {
+                            withStyle(
+                                SpanStyle(
+                                    fontFamily = KatoriFonts.Signature,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 26.sp,
+                                    color = p.ink
+                                )
+                            ) { append(food.name) }
+                        }
+                    }
+                }
+                Text(
+                    text = styledTitle,
+                    lineHeight = 32.sp
+                )
+
+                // Horizontal scrollable regional names when expanded (never tall vertical wall!)
+                if (regional.isNotEmpty()) {
+                    if (ui.expandRegional) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            regional.forEach { rn ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(p.tonal1)
+                                        .border(0.6.dp, p.hairline, RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "${rn.language}: ${rn.name}",
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontSize = 12.5.sp,
+                                        color = p.inkSub
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Less",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                color = p.acc,
+                                modifier = Modifier.clickable { vm.toggleExpandRegional() }.padding(horizontal = 4.dp)
+                            )
+                        }
+                    } else {
+                        val shown = regional.take(2)
+                        val remaining = regional.size - shown.size
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = shown.joinToString(", ") { "${it.language}: ${it.name}" },
+                                fontFamily = KatoriFonts.Manrope,
+                                fontSize = 13.5.sp,
+                                color = p.inkSub,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (remaining > 0) {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "+$remaining",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = p.acc,
+                                    modifier = Modifier.clickable { vm.toggleExpandRegional() }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // Context-Aware Portion Presets + Centered Inline Editable Stepper + kcal/kJ
+        item(key = "exp_portions") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    presets.forEach { preset ->
+                        KatoriChip(
+                            active = ui.grams == preset.grams,
+                            onClick = {
+                                focusManager.clearFocus()
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setGrams(preset.grams)
+                            },
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Text(
+                                text = preset.label,
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                color = if (ui.grams == preset.grams) p.accInk else p.inkSub,
+                                modifier = Modifier.padding(horizontal = 11.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isTab = IfctMath.isTabletSupplement(food)
+                    InlineQuantityStepper(
+                        grams = ui.grams,
+                        isTablet = isTab,
+                        onStep = { delta ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val step = if (isTab) (if (delta > 0) 50 else -50) else delta
+                            vm.setGrams((ui.grams + step).coerceAtLeast(if (isTab) 50 else 1))
+                        },
+                        onDirectChange = { vm.setGrams(it) }
+                    )
+
+
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
+        // Open-Canvas Hero Macros (Katori Bowl Arc only — zero duplicate bar!)
+        item(key = "exp_macros") {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = energyFmt.value,
+                                style = TextStyle(
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 44.sp,
+                                    lineHeight = 46.sp,
+                                    letterSpacing = (-1.5).sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = p.ink
+                                )
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .padding(bottom = 7.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.toggleKcal()
+                                    }
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = energyFmt.unit,
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = p.acc
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapHoriz,
+                                    contentDescription = "Switch kcal / kJ",
+                                    tint = p.acc.copy(alpha = 0.8f),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "${altEnergyFmt.value} ${altEnergyFmt.unit}",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontSize = 13.5.sp,
+                            color = p.inkSub
+                        )
+                    }
+                    KatoriBowlArc(pPct, cPct, fPct, macroCal > 0.0, modifier = Modifier.padding(bottom = 6.dp))
+                }
+
+                val animExpProt: Float by animateFloatAsState(protG.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "expP")
+                val animExpCarb: Float by animateFloatAsState(carbG.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "expC")
+                val animExpFat: Float by animateFloatAsState(fatG.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "expF")
+                Spacer(Modifier.height(14.dp))
+                MacroHairlineStrip(animExpProt.toDouble(), pPct, animExpCarb.toDouble(), cPct, animExpFat.toDouble(), fPct)
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+
+        item(key = "exp_tabs") {
+            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                ModernSlidingTabSwitcher(
+                    selectedIndex = if (ui.exploreSubTab == ExploreSubTab.OVERVIEW) 0 else 1,
+                    leftLabel = "Overview",
+                    rightLabel = "All Nutrients ($nonZeroCount)",
+                    onSelect = { idx ->
+                        focusManager.clearFocus()
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        vm.setExploreSubTab(if (idx == 0) ExploreSubTab.OVERVIEW else ExploreSubTab.ALL_NUTRIENTS)
+                    }
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
+        if (ui.exploreSubTab == ExploreSubTab.OVERVIEW) {
+            item(key = "exp_standouts") {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "STANDOUT VITAMINS & MINERALS",
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp,
+                        letterSpacing = 1.1.sp,
+                        color = p.inkDim,
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    if (standouts.isEmpty()) {
+                        Text(
+                            text = "No standout vitamin or mineral % RDA at this serving size.",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontSize = 14.sp,
+                            color = p.inkDim,
+                            modifier = Modifier.padding(horizontal = 20.dp)
+                        )
+                    } else {
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.75.dp, color = p.sep)
+                        standouts.forEachIndexed { idx, (meta, v, _) ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { vm.openLeaderboardForNutrient(meta.code) }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                            ) {
+                                NutrientMetricRow(
+                                    meta = meta,
+                                    rawVal = v,
+                                    profileKey = ui.profileKey,
+                                    useKcal = ui.useKcal,
+                                    indentDepth = 0,
+                                    onClick = null
+                                )
+                            }
+                            if (idx < standouts.lastIndex) {
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = p.sep)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            item(key = "exp_ratios") {
+                RatioHorizontalStrip(ratios, horizontalPadding = 20.dp)
+            }
+        } else {
+            edgeToEdgeNutrientAccordions(
+                db = db,
+                getValue = { IfctMath.scaledValue(food, it, ui.grams) },
+                openChapters = ui.openChapters,
+                hideZeros = ui.hideZeros,
+                profileKey = ui.profileKey,
+                useKcal = ui.useKcal,
+                onToggleChapter = { vm.toggleChapter(it, isDetail = false) },
+                onTapNutrient = { vm.openLeaderboardForNutrient(it) }
+            )
+        }
+    }
+}
+
+/** Crisp architectural spring-sliding switcher for Overview | All Nutrients. */
+@Composable
+fun ModernSlidingTabSwitcher(
+    selectedIndex: Int,
+    leftLabel: String,
+    rightLabel: String,
+    onSelect: (Int) -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(p.tonal1)
+            .border(0.75.dp, p.hairline, RoundedCornerShape(12.dp))
+            .padding(3.dp)
+    ) {
+        val halfW: Dp = maxWidth / 2
+        val indicatorOffset: Dp by animateDpAsState(
+            targetValue = if (selectedIndex == 0) 0.dp else halfW,
+            animationSpec = spring<Dp>(dampingRatio = 0.76f, stiffness = 380f),
+            label = "tabSlide"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = indicatorOffset)
+                .width(halfW)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(9.dp))
+                .background(p.acc)
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            listOf(leftLabel, rightLabel).forEachIndexed { idx, label ->
+                val active = selectedIndex == idx
+                val textColor by animateColorAsState(
+                    targetValue = if (active) p.accInk else p.inkSub,
+                    animationSpec = tween(180),
+                    label = "tabColor"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable { onSelect(idx) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        color = textColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Clean, Borderless Native Sub-Route Top Bar */
+@Composable
+fun SubRouteHeader(
+    title: String,
+    subtitle: String? = null,
+    onBack: () -> Unit,
+    onTitleClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val p = LocalKatoriPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f).padding(end = 10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.ArrowBack, "Back", tint = p.ink, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
+            ) {
+                Text(
+                    text = title,
+                    fontFamily = KatoriFonts.Manrope,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = p.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.5.sp,
+                        color = p.inkDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+fun RatioHorizontalStrip(ratios: List<RatioCardData>, horizontalPadding: Dp = 0.dp) {
+    val p = LocalKatoriPalette.current
+    if (ratios.isEmpty()) return
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        itemsIndexed(ratios, key = { _, r -> r.label }) { idx, r ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 124.dp)
+                        .padding(end = if (idx < ratios.lastIndex) 16.dp else 0.dp)
+                ) {
+                    Text(
+                        text = r.label.uppercase(Locale.US),
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
+                        letterSpacing = 0.6.sp,
+                        color = p.inkDim,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = r.value,
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        color = p.ink,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = r.subtitle,
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.5.sp,
+                        color = p.inkSub,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+                if (idx < ratios.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 16.dp)
+                            .width(0.75.dp)
+                            .height(38.dp)
+                            .background(p.sep)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Full-Width Edge-to-Edge Nutrient Ledger Accordions:
+ * - Zero side borders or floating margins
+ * - Filters out meaningless Total Vitamins / Total Minerals sums
+ * - Uses common names + optional chemical sub-names + `↳` hierarchy connectors
+ */
+fun LazyListScope.edgeToEdgeNutrientAccordions(
+    db: IfctDatabase,
+    getValue: (String) -> Double,
+    openChapters: Set<String>,
+    hideZeros: Boolean,
+    profileKey: String,
+    useKcal: Boolean,
+    onToggleChapter: (String) -> Unit,
+    onTapNutrient: (String) -> Unit
+) {
+    for (ch: ChapterSpec in IfctConstants.CHAPTERS) {
+        val chNutrients = (db.nutrientsByChapter[ch.id] ?: emptyList())
+            .filter { it.code !in IfctConstants.HIDDEN_AGGREGATE_CODES }
+        val nonZero = chNutrients.count { getValue(it.code) > 0.0 }
+        val visible = if (hideZeros) chNutrients.filter { getValue(it.code) > 0.0 } else chNutrients
+        val isOpen = ch.id in openChapters && visible.isNotEmpty()
+
+        item(key = "ch_hdr_${ch.id}") {
+            val p = LocalKatoriPalette.current
+            val chevronRot: Float by animateFloatAsState(
+                targetValue = if (isOpen) 180f else 0f,
+                animationSpec = spring<Float>(dampingRatio = 0.78f, stiffness = 360f),
+                label = "chev_${ch.id}"
+            )
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(p.tonal1)
+                        .clickable { onToggleChapter(ch.id) }
+                        .padding(horizontal = 20.dp, vertical = 13.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = ch.label.uppercase(Locale.US),
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 1.1.sp,
+                            color = p.ink
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "$nonZero/${chNutrients.size}",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = p.acc
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = p.inkSub,
+                        modifier = Modifier
+                            .size(19.dp)
+                            .graphicsLayer { rotationZ = chevronRot }
+                    )
+                }
+                HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+            }
+        }
+
+        if (isOpen) {
+            itemsIndexed(visible, key = { _, meta -> "nut_${ch.id}_${meta.code}" }) { idx, meta ->
+                val p = LocalKatoriPalette.current
+                val isLast = idx == visible.lastIndex
+                // Only true vitamin sub-components (retinol, carotenes, D2/D3, K1/K2, tocopherols/tocotrienols) get child ↳ indent
+                val adjustedDepth = when (ch.id) {
+                    "vitamins" -> if (meta.code in VITAMIN_SUBCOMPONENTS) 1 else 0
+                    "minerals" -> (meta.depth - 1).coerceAtLeast(0)
+                    else -> meta.depth
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateItem()
+                        .clickable { onTapNutrient(meta.code) }
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                        NutrientMetricRow(
+                            meta = meta,
+                            rawVal = getValue(meta.code),
+                            profileKey = profileKey,
+                            useKcal = useKcal,
+                            indentDepth = adjustedDepth,
+                            onClick = null
+                        )
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = if (isLast) 0.dp else 20.dp),
+                        thickness = if (isLast) 0.75.dp else 0.6.dp,
+                        color = p.sep
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** High-Contrast Nutrient Row: Common Name + subtle Chemical Name + auto-scaled value + 100% green fix. */
+@Composable
+fun NutrientMetricRow(
+    meta: NutrientMeta,
+    rawVal: Double,
+    profileKey: String,
+    useKcal: Boolean,
+    indentDepth: Int,
+    onClick: (() -> Unit)?
+) {
+    val p = LocalKatoriPalette.current
+    val displayName = IfctMath.commonNutrientName(meta.code, meta.name)
+    val chemSub = IfctMath.chemicalNutrientSub(meta.code)
+    val isUnassayed = (meta.code == "vitb12" || meta.code == "choln") && rawVal <= 0.0
+    val fmt = IfctMath.formatNutrient(meta.code, rawVal, meta, useKcal)
+    val rda = if (isUnassayed) null else IfctMath.getRdaInfo(meta.code, rawVal, meta, profileKey, useKcal)
+    val pct = rda?.pct
+    val targetBarFraction = ((pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
+    val barFraction: Float by animateFloatAsState(
+        targetValue = targetBarFraction,
+        animationSpec = tween(360, easing = FastOutSlowInEasing),
+        label = "nutBar_${meta.code}"
+    )
+    val targetBarColor = when {
+        rda?.overUl == true -> p.danger
+        rda?.nearUl == true -> p.warn
+        (pct ?: 0.0).roundToInt() >= 100 -> p.good
+        else -> p.acc
+    }
+    val barColor by animateColorAsState(
+        targetValue = targetBarColor,
+        animationSpec = tween(280),
+        label = "nutCol_${meta.code}"
+    )
+    val animPctInt: Int by animateIntAsState(
+        targetValue = (pct ?: 0.0).roundToInt(),
+        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        label = "nutPct_${meta.code}"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(start = (indentDepth.coerceAtMost(3) * 14).dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (indentDepth > 0) {
+                        Text(
+                            text = "↳",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            color = p.inkSub.copy(alpha = 0.7f)
+                        )
+                    }
+                    Text(
+                        text = displayName,
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = if (meta.isAggregate) FontWeight.Bold else FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        color = p.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (chemSub != null && !displayName.contains(chemSub, ignoreCase = true)) {
+                        Text(
+                            text = chemSub,
+                            fontFamily = KatoriFonts.Manrope,
+                            fontSize = 12.5.sp,
+                            color = p.inkDim,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (rda?.overUl == true) {
+                        MiniBadge("OVER UL", p.danger.copy(alpha = 0.18f), p.danger)
+                    } else if (rda?.nearUl == true) {
+                        MiniBadge("NEAR UL", p.warn.copy(alpha = 0.18f), p.warn)
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                val tightSpace = SpanStyle(fontFamily = KatoriFonts.Manrope, fontSize = 10.sp, letterSpacing = 0.sp)
+                val slashStyle = SpanStyle(fontFamily = KatoriFonts.Manrope, fontSize = 12.sp, color = p.inkDim.copy(alpha = 0.75f), letterSpacing = 0.sp)
+                val annotatedAmount = buildAnnotatedString {
+                    if (isUnassayed) {
+                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal)) {
+                            append("Unassayed")
+                        }
+                    } else {
+                        withStyle(SpanStyle(color = p.inkSub, fontWeight = FontWeight.SemiBold)) {
+                            append(fmt.value)
+                        }
+                        withStyle(tightSpace) { append(" ") }
+                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkSub, fontWeight = FontWeight.Medium, fontSize = 12.sp)) {
+                            append(fmt.unit)
+                        }
+                    }
+                    val targetRaw = rda?.targetStr
+                    if (!targetRaw.isNullOrEmpty()) {
+                        val isMacro = meta.code == "enerc" || meta.code == "protcnt" || meta.code == "choavldf" || meta.code == "fatce"
+                        val tParts = targetRaw.split(" ", limit = 2)
+                        withStyle(slashStyle) { append(" / ") }
+                        withStyle(SpanStyle(color = p.inkDim, fontWeight = FontWeight.Normal)) {
+                            append(tParts[0])
+                        }
+                        if (tParts.size > 1) {
+                            withStyle(tightSpace) { append(" ") }
+                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.sp)) {
+                                append(if (isMacro) tParts[1] else "${tParts[1]} RDA")
+                            }
+                        } else if (!isMacro) {
+                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.sp)) {
+                                append(" RDA")
+                            }
+                        }
+                    }
+                    if (!rda?.ulStr.isNullOrEmpty() && (rda?.overUl == true || rda?.nearUl == true)) {
+                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = if (rda?.overUl == true) p.danger else p.warn, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)) {
+                            append("  UL ${rda?.ulStr}")
+                        }
+                    }
+                }
+                Text(
+                    text = annotatedAmount,
+                    fontFamily = KatoriFonts.Mono,
+                    fontSize = 12.5.sp,
+                    letterSpacing = (-0.3).sp
+                )
+            }
+
+            val displayPctStr = when {
+                pct == null -> "—"
+                pct >= 1.0 -> "$animPctInt%"
+                else -> rda.pctStr.ifEmpty { "—" }
+            }
+            Text(
+                text = displayPctStr,
+                fontFamily = KatoriFonts.Mono,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.5.sp,
+                letterSpacing = (-0.3).sp,
+                color = if (pct != null) barColor else p.inkDim
+            )
+        }
+
+        if (pct != null) {
+            Spacer(Modifier.height(7.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(p.track)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(barFraction)
+                        .height(3.5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(barColor)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniBadge(text: String, bg: Color, fg: Color) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(bg)
+            .padding(horizontal = 5.dp, vertical = 1.dp)
+    ) {
+        Text(
+            text = text,
+            fontFamily = KatoriFonts.Manrope,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 10.5.sp,
+            letterSpacing = 0.4.sp,
+            color = fg
+        )
+    }
+}
+
+private val VITAMIN_SUBCOMPONENTS = setOf(
+    "retol", "cartbeq",
+    "ergcal", "chocal", "doh25",
+    "vitk1", "vitk2",
+    "tocpha", "tocphb", "tocphg", "tocphd",
+    "toctra", "toctrb", "toctrg", "toctrd"
+)
+
+/** Sleek, self-explanatory "Hide zero values" toggle pill with animated tick checkbox. */
+@Composable
+fun HideZeroTogglePill(
+    hideZeros: Boolean,
+    onToggle: () -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    val bgColor by animateColorAsState(
+        targetValue = if (hideZeros) p.acc.copy(alpha = 0.14f) else p.tonal1,
+        animationSpec = tween(180),
+        label = "hzBg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (hideZeros) p.acc.copy(alpha = 0.45f) else p.hairline,
+        animationSpec = tween(180),
+        label = "hzBorder"
+    )
+    val boxColor by animateColorAsState(
+        targetValue = if (hideZeros) p.acc else Color.Transparent,
+        animationSpec = tween(180),
+        label = "hzBox"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (hideZeros) p.ink else p.inkSub,
+        animationSpec = tween(180),
+        label = "hzText"
+    )
+
+    Row(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .border(0.75.dp, borderColor, RoundedCornerShape(10.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(16.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(boxColor)
+                .border(
+                    width = if (hideZeros) 0.dp else 1.25.dp,
+                    color = if (hideZeros) Color.Transparent else p.inkDim.copy(alpha = 0.7f),
+                    shape = RoundedCornerShape(5.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = hideZeros,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(120))
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = p.accInk,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+        }
+        Text(
+            text = "Hide zero values",
+            fontFamily = KatoriFonts.Manrope,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.5.sp,
+            color = textColor,
+            maxLines = 1
+        )
+    }
+}
+
+/** Compact fixed-width spring-sliding 2-segment toggle (Active | All) — zero width jumping or flashing! */
+@Composable
+fun MiniSegmentedToggle(
+    leftLabel: String,
+    rightLabel: String,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    val pillBg = if (p.isDark) Color(0xFF2A2724) else p.tonal2
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .width(128.dp)
+            .height(32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(p.tonal1)
+            .padding(3.dp)
+    ) {
+        val halfW: Dp = maxWidth / 2
+        val offsetX: Dp by animateDpAsState(
+            targetValue = if (selectedIndex == 0) 0.dp else halfW,
+            animationSpec = spring<Dp>(dampingRatio = 0.78f, stiffness = 400f),
+            label = "miniSegSlide"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = offsetX)
+                .width(halfW)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(7.dp))
+                .background(pillBg)
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            listOf(leftLabel, rightLabel).forEachIndexed { idx, label ->
+                val active = selectedIndex == idx
+                val textColor by animateColorAsState(
+                    targetValue = if (active) p.acc else p.inkDim,
+                    animationSpec = tween(160),
+                    label = "miniSegCol_$idx"
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null
+                        ) { onSelect(idx) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 12.5.sp,
+                        color = textColor,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}

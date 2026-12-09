@@ -1,32 +1,35 @@
-name: Build Katori APK
+name: Build Katori Android APK
 
 on:
   push:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Unzip Katori project
-        run: unzip -o katori-android*.zip 
-
-      - uses: actions/setup-java@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
 
-      - name: Build Release APK
+      - name: Assemble Optimized Release APK
         working-directory: katori-android
         run: gradle assembleRelease --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload Katori Release APK
+        uses: actions/upload-artifact@v4
         with:
           name: katori-ifct2017-release-apk
           path: katori-android/app/build/outputs/apk/release/app-release.apk
+          compression-level: 0

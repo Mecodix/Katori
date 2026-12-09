@@ -1,0 +1,1492 @@
+package com.katori.ifct.model
+
+import androidx.compose.runtime.Immutable
+import org.json.JSONObject
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+@Immutable
+data class NutrientMeta(
+    val code: String,
+    val name: String,
+    val tags: String,
+    val factor: Double,
+    val unit: String,
+    val chapter: String,
+    val depth: Int,
+    val isAggregate: Boolean,
+    val rdaMale: Double?,
+    val rdaFemale: Double?,
+    val upperLimit: Double?
+)
+
+@Immutable
+data class FoodGroup(
+    val code: String,
+    val name: String,
+    val entries: Int,
+    val tags: String
+)
+
+@Immutable
+data class FoodItem(
+    val code: String,
+    val name: String,
+    val scientificName: String,
+    val localNames: String,
+    val groupName: String,
+    val regions: Int,
+    val tags: String,
+    val values: Map<String, Double>,
+    val errors: Map<String, Double>,
+    val defaultGrams: Int? = null
+)
+
+@Immutable
+data class IfctDatabase(
+    val nutrients: List<NutrientMeta>,
+    val nutrientsByCode: Map<String, NutrientMeta>,
+    val groups: List<FoodGroup>,
+    val foods: List<FoodItem>,
+    val foodsByCode: Map<String, FoodItem>,
+    val nutrientsByChapter: Map<String, List<NutrientMeta>> = emptyMap()
+)
+
+@Immutable
+data class FormattedValue(val value: String, val unit: String)
+
+@Immutable
+data class RdaInfo(
+    val pct: Double?,
+    val pctStr: String,
+    val targetStr: String,
+    val ulStr: String?,
+    val overUl: Boolean,
+    val nearUl: Boolean,
+    val rawTarget: Double?
+)
+
+@Immutable
+data class RatioCardData(val label: String, val value: String, val subtitle: String)
+
+@Immutable
+data class RegionalName(val language: String, val name: String)
+
+@Immutable
+data class ThaliEntry(val code: String, val grams: Int, val eaten: Boolean = false)
+
+@Immutable
+data class ChapterSpec(val id: String, val label: String)
+
+@Immutable
+data class IcmrProfile(
+    val key: String,
+    val shortLabel: String,
+    val title: String,
+    val subtitle: String,
+    val weightKg: Double,
+    val kcalTarget: Int = 2110,
+    val rda: Map<String, Double>
+)
+
+@Immutable
+data class GapFillItem(val code: String, val name: String, val closedPct: Int)
+
+@Immutable
+data class GapSuggestion(
+    val food: FoodItem,
+    val servingGrams: Int,
+    val kcal: Int,
+    val score: Double,
+    val fills: List<GapFillItem>
+)
+
+@Immutable
+data class BioNudge(val title: String, val body: String, val isWarning: Boolean = false)
+
+@Immutable
+data class PortionPreset(val grams: Int, val label: String)
+
+enum class DietCategory { VEG, EGG, NONVEG }
+
+@Immutable
+data class UserBodyProfile(
+    val usePersonal: Boolean = false,
+    val sex: String = "male",          // "male" | "female"
+    val age: Int = 25,
+    val heightCm: Int = 172,
+    val weightKg: Double = 68.0,
+    val activity: String = "moderate", // "sedentary" | "light" | "moderate" | "active" | "very_active"
+    val goal: String = "maintain",     // "lose" | "maintain" | "gain"
+    val proteinTier: String = "active",
+    val paceKgPerWeek: Double = 0.25,// "baseline" | "active" | "muscle" | "cut"
+    val customKcal: Int? = null,
+    val customProteinG: Int? = null
+)
+
+@Immutable
+data class ResolvedTargets(
+    val kcalTarget: Int,
+    val proteinG: Double,
+    val carbsG: Double,
+    val fatG: Double,
+    val fiberG: Double,
+    val weightKg: Double,
+    val bmr: Int,
+    val tdee: Int,
+    val bmi: Double,
+    val proteinPerKgUsed: Double,
+    val usedAdjustedWeight: Boolean,
+    val baseProfileKey: String,
+    val summaryLabel: String
+)
+
+@Immutable
+data class NutritionRules(
+    val version: String = "2025.1",
+    val source: String = "ICMR-NIN 2024 · FAO 2013 · EFSA 2025",
+    val proteinPerKg: Double = 0.83,
+    val carbsG: Double = 130.0,
+    val fatEnergyPct: Double = 25.0,
+    val faoHis: Double = 15.0,
+    val faoIle: Double = 30.0,
+    val faoLeu: Double = 59.0,
+    val faoLys: Double = 45.0,
+    val faoSaa: Double = 22.0,
+    val faoAaa: Double = 38.0,
+    val faoThr: Double = 23.0,
+    val faoTrp: Double = 6.0,
+    val faoVal: Double = 39.0,
+    val retinolUlUg: Double = 3000.0,
+    val satFatTargetPct: Double = 7.0,
+    val satFatAlertPct: Double = 7.5,
+    val phyFeAlert: Double = 1.0,
+    val phyFeHigh: Double = 6.0,
+    val vitcFeTarget: Double = 2.0,
+    val vitcFeHighTarget: Double = 4.0,
+    val phyZnModerate: Double = 5.0,
+    val phyZnLow: Double = 15.0,
+    val oxalateHighMg: Double = 150.0,
+    val lowFatAlertG: Double = 10.0,
+    val upperLimitsGrams: Map<String, Double> = DEFAULT_EFSA_ULS
+) {
+    companion object {
+        // EFSA 2023-2025 adult Tolerable Upper Intake Levels / Safe Levels (in grams)
+        val DEFAULT_EFSA_ULS: Map<String, Double> = mapOf(
+            "vitb6c" to 0.012,
+            "se" to 0.000255,
+            "fe" to 0.040,
+            "mn" to 0.008,
+            "vite" to 0.300,
+            "vitd" to 0.0001,
+            "ca" to 2.5,
+            "zn" to 0.040
+        )
+
+        fun fromJson(raw: String): NutritionRules {
+            return try {
+                val root = JSONObject(raw)
+                val mac = root.optJSONObject("macroDefaults")
+                val fao = root.optJSONObject("faoAminoPattern")
+                val thr = root.optJSONObject("thresholds")
+                val ulObj = root.optJSONObject("upperLimitsGrams")
+                val uls = HashMap(DEFAULT_EFSA_ULS)
+                if (ulObj != null) {
+                    val keys = ulObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = ulObj.optDouble(k, -1.0)
+                        if (v > 0.0) uls[k] = v
+                    }
+                }
+                NutritionRules(
+                    version = root.optString("version", "2024.1").ifBlank { "2024.1" },
+                    source = root.optString("source", "ICMR-NIN 2024 · FAO 2013 · EFSA/WHO"),
+                    proteinPerKg = mac?.optDouble("proteinPerKg", 0.83)?.takeIf { it > 0.2 } ?: 0.83,
+                    carbsG = mac?.optDouble("carbsG", 130.0)?.takeIf { it > 20.0 } ?: 130.0,
+                    fatEnergyPct = mac?.optDouble("fatEnergyPct", 25.0)?.takeIf { it in 10.0..50.0 } ?: 25.0,
+                    faoHis = fao?.optDouble("his", 15.0)?.takeIf { it > 0 } ?: 15.0,
+                    faoIle = fao?.optDouble("ile", 30.0)?.takeIf { it > 0 } ?: 30.0,
+                    faoLeu = fao?.optDouble("leu", 59.0)?.takeIf { it > 0 } ?: 59.0,
+                    faoLys = fao?.optDouble("lys", 45.0)?.takeIf { it > 0 } ?: 45.0,
+                    faoSaa = fao?.optDouble("saa", 22.0)?.takeIf { it > 0 } ?: 22.0,
+                    faoAaa = fao?.optDouble("aaa", 38.0)?.takeIf { it > 0 } ?: 38.0,
+                    faoThr = fao?.optDouble("thr", 23.0)?.takeIf { it > 0 } ?: 23.0,
+                    faoTrp = fao?.optDouble("trp", 6.0)?.takeIf { it > 0 } ?: 6.0,
+                    faoVal = fao?.optDouble("val", 39.0)?.takeIf { it > 0 } ?: 39.0,
+                    retinolUlUg = thr?.optDouble("retinolUlUg", 3000.0)?.takeIf { it > 500 } ?: 3000.0,
+                    satFatTargetPct = thr?.optDouble("satFatTargetPct", 7.0)?.takeIf { it > 0 } ?: 7.0,
+                    satFatAlertPct = thr?.optDouble("satFatAlertPct", 7.5)?.takeIf { it > 0 } ?: 7.5,
+                    phyFeAlert = thr?.optDouble("phyFeAlert", 1.0)?.takeIf { it > 0 } ?: 1.0,
+                    phyFeHigh = thr?.optDouble("phyFeHigh", 6.0)?.takeIf { it > 0 } ?: 6.0,
+                    vitcFeTarget = thr?.optDouble("vitcFeTarget", 2.0)?.takeIf { it > 0 } ?: 2.0,
+                    vitcFeHighTarget = thr?.optDouble("vitcFeHighTarget", 4.0)?.takeIf { it > 0 } ?: 4.0,
+                    phyZnModerate = thr?.optDouble("phyZnModerate", 5.0)?.takeIf { it > 0 } ?: 5.0,
+                    phyZnLow = thr?.optDouble("phyZnLow", 15.0)?.takeIf { it > 0 } ?: 15.0,
+                    oxalateHighMg = thr?.optDouble("oxalateHighMg", 150.0)?.takeIf { it > 0 } ?: 150.0,
+                    lowFatAlertG = thr?.optDouble("lowFatAlertG", 10.0)?.takeIf { it > 0 } ?: 10.0,
+                    upperLimitsGrams = uls
+                )
+            } catch (_: Exception) {
+                NutritionRules()
+            }
+        }
+    }
+}
+
+object IfctConstants {
+    @Volatile
+    var activeRules: NutritionRules = NutritionRules()
+    @Volatile
+    var activeBodyProfile: UserBodyProfile = UserBodyProfile()
+
+    val CHAPTERS = listOf(
+        ChapterSpec("proximates", "Macros & Proximates"),
+        ChapterSpec("vitamins", "Vitamins"),
+        ChapterSpec("minerals", "Minerals"),
+        ChapterSpec("carbs", "Carbohydrates & Sugars"),
+        ChapterSpec("fatty", "Fatty Acids & Lipids"),
+        ChapterSpec("amino", "Amino Acids"),
+        ChapterSpec("bioactives", "Bioactives & Organic Acids")
+    )
+
+    // Meaningless aggregate sums (summing Vitamin C mg + Vitamin D µg makes no sense)
+    val HIDDEN_AGGREGATE_CODES = setOf("vit", "min", "vitb")
+
+    val CORE_MICROS = listOf(
+        "vita", "thia", "ribf", "nia", "pantac", "vitb6c", "biot", "folsum", "vitc", "vitd", "vite", "vitk",
+        "ca", "mg", "p", "k", "na", "cr", "cu", "fe", "mn", "mo", "se", "zn"
+    )
+
+    val EAA_CODES = listOf("his", "ile", "leu", "lys", "met", "phe", "thr", "trp", "val")
+
+    // Common nutrient display names (Common Name -> Optional Chemical Name)
+    val COMMON_NUTRIENT_NAMES = mapOf(
+        "enerc" to ("Calories" to null),
+        "protcnt" to ("Protein" to null),
+        "choavldf" to ("Carbohydrates" to null),
+        "fatce" to ("Total Fat" to null),
+        "fibtg" to ("Dietary Fiber" to null),
+        "water" to ("Water / Moisture" to null),
+        "vita" to ("Vitamin A" to "RAE"),
+        "retol" to ("Vitamin A (Retinol)" to "Preformed"),
+        "cartb" to ("Beta-Carotene" to "Provitamin A"),
+        "thia" to ("Vitamin B1" to "Thiamine"),
+        "ribf" to ("Vitamin B2" to "Riboflavin"),
+        "nia" to ("Vitamin B3" to "Niacin"),
+        "pantac" to ("Vitamin B5" to "Pantothenic acid"),
+        "vitb6c" to ("Vitamin B6" to "Pyridoxine"),
+        "biot" to ("Vitamin B7" to "Biotin"),
+        "folsum" to ("Vitamin B9 (Folate)" to "Folates"),
+        "vitb12" to ("Vitamin B12" to "Cobalamin"),
+        "choln" to ("Choline" to "Total Choline"),
+        "vitc" to ("Vitamin C" to "Ascorbic acid"),
+        "vitd" to ("Vitamin D" to "D2 + D3"),
+        "ergcal" to ("Vitamin D2" to "Ergocalciferol"),
+        "chocal" to ("Vitamin D3" to "Cholecalciferol"),
+        "vite" to ("Vitamin E" to "α-Tocopherol"),
+        "tocpha" to ("Vitamin E (α-Tocopherol)" to null),
+        "vitk" to ("Vitamin K" to "K1 + K2"),
+        "vitk1" to ("Vitamin K1" to "Phylloquinone"),
+        "vitk2" to ("Vitamin K2" to "Menaquinones"),
+        "ca" to ("Calcium" to "Ca"),
+        "fe" to ("Iron" to "Fe"),
+        "mg" to ("Magnesium" to "Mg"),
+        "p" to ("Phosphorus" to "P"),
+        "k" to ("Potassium" to "K"),
+        "na" to ("Sodium" to "Na"),
+        "zn" to ("Zinc" to "Zn"),
+        "cu" to ("Copper" to "Cu"),
+        "mn" to ("Manganese" to "Mn"),
+        "se" to ("Selenium" to "Se"),
+        "cr" to ("Chromium" to "Cr"),
+        "mo" to ("Molybdenum" to "Mo"),
+        "phytac" to ("Phytic Acid (Phytates)" to null),
+        "oxalt" to ("Oxalates" to "Total"),
+        "facn3" to ("Omega-3 Fatty Acids" to "n-3 PUFA"),
+        "facn6" to ("Omega-6 Fatty Acids" to "n-6 PUFA"),
+        "fasat" to ("Saturated Fat" to null),
+        "fams" to ("Monounsaturated Fat" to "MUFA"),
+        "fapu" to ("Polyunsaturated Fat" to "PUFA"),
+        "cholc" to ("Cholesterol" to null)
+    )
+
+    val REALISTIC_SERVINGS = mapOf(
+        'A' to 60, 'B' to 50, 'C' to 100, 'D' to 100, 'E' to 150, 'F' to 100,
+        'G' to 5, 'H' to 20, 'I' to 15, 'J' to 100, 'K' to 50, 'L' to 150,
+        'M' to 50, 'N' to 100, 'O' to 100, 'P' to 100, 'Q' to 100, 'R' to 100, 'S' to 100, 'T' to 10
+    )
+
+    val ICMR_PROFILES = listOf(
+        IcmrProfile(
+            key = "male_sed", shortLabel = "Male · Sed", title = "Indian Male · Sedentary",
+            subtitle = "65 kg · 2,110 kcal · 30g Fiber", weightKg = 65.0, kcalTarget = 2110,
+            rda = mapOf(
+                "fibtg" to 30.0, "vita" to 1000e-6, "thia" to 1.4e-3, "ribf" to 2.0e-3, "nia" to 14e-3, "pantac" to 5e-3,
+                "vitb6c" to 1.9e-3, "biot" to 30e-6, "folsum" to 300e-6, "vitb12" to 2.4e-6, "choln" to 0.55, "vitc" to 80e-3, "vitd" to 15e-6, "vite" to 15e-3, "vitk" to 55e-6,
+                "ca" to 1000e-3, "mg" to 440e-3, "p" to 1000e-3, "k" to 3500e-3, "na" to 2000e-3,
+                "cr" to 50e-6, "cu" to 2e-3, "fe" to 19e-3, "mn" to 4e-3, "mo" to 45e-6, "se" to 40e-6, "zn" to 17e-3
+            )
+        ),
+        IcmrProfile(
+            key = "male_mod", shortLabel = "Male · Mod", title = "Indian Male · Moderate",
+            subtitle = "65 kg · 2,710 kcal · 40g Fiber", weightKg = 65.0, kcalTarget = 2710,
+            rda = mapOf(
+                "fibtg" to 40.0, "vita" to 1000e-6, "thia" to 1.8e-3, "ribf" to 2.5e-3, "nia" to 18e-3, "pantac" to 5e-3,
+                "vitb6c" to 2.4e-3, "biot" to 30e-6, "folsum" to 300e-6, "vitb12" to 2.4e-6, "choln" to 0.55, "vitc" to 80e-3, "vitd" to 15e-6, "vite" to 15e-3, "vitk" to 55e-6,
+                "ca" to 1000e-3, "mg" to 440e-3, "p" to 1000e-3, "k" to 3500e-3, "na" to 2000e-3,
+                "cr" to 50e-6, "cu" to 2e-3, "fe" to 19e-3, "mn" to 4e-3, "mo" to 45e-6, "se" to 40e-6, "zn" to 17e-3
+            )
+        ),
+        IcmrProfile(
+            key = "fem_sed", shortLabel = "Female · Sed", title = "Indian Female · Sedentary",
+            subtitle = "55 kg · 1,660 kcal · 25g Fiber", weightKg = 55.0, kcalTarget = 1660,
+            rda = mapOf(
+                "fibtg" to 25.0, "vita" to 840e-6, "thia" to 1.4e-3, "ribf" to 1.9e-3, "nia" to 11e-3, "pantac" to 5e-3,
+                "vitb6c" to 1.9e-3, "biot" to 30e-6, "folsum" to 220e-6, "vitb12" to 2.4e-6, "choln" to 0.425, "vitc" to 65e-3, "vitd" to 15e-6, "vite" to 15e-3, "vitk" to 55e-6,
+                "ca" to 1000e-3, "mg" to 370e-3, "p" to 1000e-3, "k" to 3500e-3, "na" to 2000e-3,
+                "cr" to 50e-6, "cu" to 2e-3, "fe" to 29e-3, "mn" to 4e-3, "mo" to 45e-6, "se" to 40e-6, "zn" to 13.2e-3
+            )
+        ),
+        IcmrProfile(
+            key = "fem_mod", shortLabel = "Female · Mod", title = "Indian Female · Moderate",
+            subtitle = "55 kg · 2,130 kcal · 30g Fiber", weightKg = 55.0, kcalTarget = 2130,
+            rda = mapOf(
+                "fibtg" to 30.0, "vita" to 840e-6, "thia" to 1.7e-3, "ribf" to 2.4e-3, "nia" to 14e-3, "pantac" to 5e-3,
+                "vitb6c" to 1.9e-3, "biot" to 30e-6, "folsum" to 220e-6, "vitb12" to 2.4e-6, "choln" to 0.425, "vitc" to 65e-3, "vitd" to 15e-6, "vite" to 15e-3, "vitk" to 55e-6,
+                "ca" to 1000e-3, "mg" to 370e-3, "p" to 1000e-3, "k" to 3500e-3, "na" to 2000e-3,
+                "cr" to 50e-6, "cu" to 2e-3, "fe" to 29e-3, "mn" to 4e-3, "mo" to 45e-6, "se" to 40e-6, "zn" to 13.2e-3
+            )
+        )
+    )
+
+    val ICMR_BY_KEY = ICMR_PROFILES.associateBy { it.key }
+
+    val DEFAULT_TEMPLATES = mapOf(
+        "Indian Veg Day" to listOf(
+            ThaliEntry("L003", 100), ThaliEntry("B001", 50), ThaliEntry("C033", 100),
+            ThaliEntry("A019", 60), ThaliEntry("L002", 200)
+        )
+    )
+
+    val LANG_ABBR = mapOf(
+        "A." to "Assamese", "B." to "Bengali", "E." to "English", "G." to "Gujarati", "H." to "Hindi",
+        "Kan." to "Kannada", "Kash." to "Kashmiri", "Kh." to "Khasi", "Kon." to "Konkani",
+        "Mal." to "Malayalam", "M." to "Manipuri", "Mar." to "Marathi", "N." to "Nepali",
+        "O." to "Odia", "P." to "Punjabi", "S." to "Sanskrit", "Tam." to "Tamil", "Tel." to "Telugu", "U." to "Urdu"
+    )
+}
+
+object IfctMath {
+    private val SEARCH_STOP_WORDS = setOf("of", "with", "and", "in", "the", "a", "an", "for", "to")
+
+    private val SEARCH_SYNONYM_GROUPS = listOf(
+        setOf("soya", "soy", "soybean", "soyabean"),
+        setOf("curd", "dahi", "yogurt", "yoghurt"),
+        setOf("paneer", "cottage"),
+        setOf("roti", "chapati", "phulka"),
+        setOf("dal", "dhal", "daal", "lentil"),
+        setOf("chana", "chickpea", "garbanzo"),
+        setOf("rajma", "kidney"),
+        setOf("moong", "mung"),
+        setOf("toor", "tur", "arhar", "pigeon"),
+        setOf("groundnut", "peanut", "moongfali"),
+        setOf("brinjal", "eggplant", "aubergine", "baingan"),
+        setOf("bhindi", "okra"),
+        setOf("coriander", "cilantro", "dhania"),
+        setOf("capsicum", "bell"),
+        setOf("haldi", "turmeric"),
+        setOf("jeera", "cumin"),
+        setOf("methi", "fenugreek"),
+        setOf("palak", "spinach"),
+        setOf("gobhi", "cauliflower"),
+        setOf("aloo", "potato"),
+        setOf("pyaz", "onion"),
+        setOf("tamatar", "tomato"),
+        setOf("chawal", "rice"),
+        setOf("gehu", "atta", "wheat"),
+        setOf("besan", "chickpea", "gram"),
+        setOf("ghee", "clarified"),
+        setOf("makhan", "butter"),
+        setOf("doodh", "milk"),
+        setOf("anda", "egg"),
+        setOf("murgi", "chicken"),
+        setOf("machli", "fish"),
+        setOf("badam", "almond"),
+        setOf("kaju", "cashew"),
+        setOf("akhrot", "walnut"),
+        setOf("kishmish", "raisin"),
+        setOf("khajoor", "date"),
+        setOf("kela", "banana"),
+        setOf("seb", "apple"),
+        setOf("aam", "mango"),
+        setOf("amla", "gooseberry"),
+        setOf("suji", "rava", "semolina"),
+        setOf("jaggery", "gur", "gud"),
+        setOf("til", "sesame"),
+        setOf("alsi", "flax", "flaxseed"),
+        setOf("saunf", "fennel"),
+        setOf("adrak", "ginger"),
+        setOf("lahsun", "garlic"),
+        setOf("elaichi", "cardamom"),
+        setOf("dalchini", "cinnamon"),
+        setOf("laung", "clove")
+    )
+
+    private val SEARCH_SYNONYM_MAP: Map<String, Set<String>> by lazy {
+        val map = HashMap<String, MutableSet<String>>()
+        for (grp in SEARCH_SYNONYM_GROUPS) {
+            for (w in grp) {
+                val bucket = map.getOrPut(w) { LinkedHashSet() }
+                bucket.addAll(grp)
+            }
+        }
+        map
+    }
+
+    private fun stemToken(t: String): String {
+        if (t.length <= 3) return t
+        return when {
+            t.endsWith("ies") && t.length > 4 -> t.dropLast(3) + "y"
+            t.endsWith("oes") && t.length > 4 -> t.dropLast(2)
+            t.endsWith("ves") && t.length > 4 -> t.dropLast(3) + "f"
+            (t.endsWith("ches") || t.endsWith("shes") || t.endsWith("xes")) && t.length > 5 -> t.dropLast(2)
+            t.endsWith("s") && !t.endsWith("ss") && !t.endsWith("us") -> t.dropLast(1)
+            else -> t
+        }
+    }
+
+    fun parseSearchTokens(query: String): List<String> {
+        val out = ArrayList<String>(4)
+        var start = -1
+        for (i in query.indices) {
+            val c = query[i]
+            if (c.isLetterOrDigit()) {
+                if (start < 0) start = i
+            } else if (start >= 0) {
+                out.add(query.substring(start, i).lowercase(Locale.US))
+                start = -1
+            }
+        }
+        if (start >= 0) out.add(query.substring(start).lowercase(Locale.US))
+        return if (out.size > 1) out.filterNot { it in SEARCH_STOP_WORDS }.ifEmpty { out } else out
+    }
+
+    private fun expandTokenVariants(token: String): List<Pair<String, Boolean>> {
+        val stem = stemToken(token)
+        val out = ArrayList<Pair<String, Boolean>>(4)
+        out.add(token to true)
+        if (stem != token) out.add(stem to true)
+        val syns = SEARCH_SYNONYM_MAP[token] ?: SEARCH_SYNONYM_MAP[stem]
+        if (syns != null) {
+            for (s in syns) {
+                if (s != token && s != stem) out.add(s to false)
+            }
+        }
+        return out
+    }
+
+    /** Fast Damerau-Levenshtein distance <= 1 check (handles 1 typo: insert, delete, substitute, or transpose). */
+    private fun isWithinOneEdit(a: String, b: String): Boolean {
+        val la = a.length; val lb = b.length
+        if (abs(la - lb) > 1) return false
+        if (a == b) return true
+        if (la == lb) {
+            var diffs = 0
+            var i = 0
+            while (i < la) {
+                if (a[i] != b[i]) {
+                    if (diffs > 0) return false
+                    // Adjacent transposition check (e.g. "proetin" vs "protein")
+                    if (i + 1 < la && a[i] == b[i + 1] && a[i + 1] == b[i]) {
+                        diffs++
+                        i += 2
+                        continue
+                    }
+                    diffs++
+                }
+                i++
+            }
+            return diffs == 1
+        }
+        val shorter = if (la < lb) a else b
+        val longer = if (la < lb) b else a
+        var i = 0; var j = 0; var skipped = false
+        while (i < shorter.length && j < longer.length) {
+            if (shorter[i] == longer[j]) {
+                i++; j++
+            } else {
+                if (skipped) return false
+                skipped = true
+                j++
+            }
+        }
+        return true
+    }
+
+    private fun matchInText(text: String, variants: List<Pair<String, Boolean>>): Int {
+        // Returns 0 = no match, 1 = synonym substring, 2 = synonym word-start, 3 = direct substring, 4 = direct word-start
+        var best = 0
+        for ((v, isDirect) in variants) {
+            var idx = text.indexOf(v)
+            if (idx < 0) continue
+            var isWordStart = false
+            while (idx >= 0) {
+                if (idx == 0 || !text[idx - 1].isLetterOrDigit()) {
+                    isWordStart = true
+                    break
+                }
+                idx = text.indexOf(v, idx + 1)
+            }
+            val score = when {
+                isDirect && isWordStart -> 4
+                isDirect -> 3
+                isWordStart -> 2
+                else -> 1
+            }
+            if (score > best) best = score
+            if (best == 4) return 4
+        }
+        return best
+    }
+
+    /**
+     * Industry-standard multi-stage offline food search:
+     * 1) Punctuation-insensitive tokenization + plural stemming + Indian/USDA synonyms
+     * 2) Field-weighted Best-Match ranking (exact > word-start > order > conciseness)
+     * 3) Automatic 1-edit Damerau-Levenshtein fuzzy fallback when exact results < 5
+     */
+    fun rankFoodsByQuery(foods: Sequence<FoodItem>, query: String, limit: Int = 45): List<FoodItem> {
+        val tokens = parseSearchTokens(query)
+        if (tokens.isEmpty()) return foods.take(limit).toList()
+
+        val expanded = tokens.map { expandTokenVariants(it) }
+        val rawQ = query.trim().lowercase(Locale.US)
+        val pool = foods.toList()
+        val exactHits = ArrayList<Pair<FoodItem, Int>>(64)
+
+        for (food in pool) {
+            val nameL = food.name.lowercase(Locale.US)
+            var allInName = true
+            var nameQuality = 0
+            for (variants in expanded) {
+                val qHit = matchInText(nameL, variants)
+                if (qHit == 0) {
+                    allInName = false
+                    break
+                }
+                nameQuality += qHit
+            }
+
+            if (allInName) {
+                var score = 120 + nameQuality * 22
+                if (nameL == rawQ) score += 350
+                if (expanded[0].any { (v, isDirect) -> isDirect && nameL.startsWith(v) }) score += 90
+                else if (expanded[0].any { (v, _) -> nameL.startsWith(v) }) score += 50
+
+                // In-order sequence bonus
+                var pos = 0
+                var inOrder = true
+                for (variants in expanded) {
+                    var bestPos = Int.MAX_VALUE
+                    for ((v, _) in variants) {
+                        val p = nameL.indexOf(v, pos)
+                        if (p in 0 until bestPos) bestPos = p
+                    }
+                    if (bestPos == Int.MAX_VALUE) { inOrder = false; break }
+                    pos = bestPos + 1
+                }
+                if (inOrder) score += 35
+                if (food.code.startsWith("U") || food.code.startsWith("REC_")) score += 20
+                score -= (nameL.length / 4).coerceAtMost(45)
+                exactHits.add(food to score.coerceAtLeast(10))
+                continue
+            }
+
+            // Cross-field fallback: name + regional Hindi/Indian localNames + group + code
+            val combined = "$nameL ${food.localNames.lowercase(Locale.US)} ${food.groupName.lowercase(Locale.US)} ${food.code.lowercase(Locale.US)}"
+            var allCombined = true
+            var combQuality = 0
+            for (variants in expanded) {
+                val qHit = matchInText(combined, variants)
+                if (qHit == 0) {
+                    allCombined = false
+                    break
+                }
+                combQuality += qHit
+            }
+            if (allCombined) {
+                val score = (45 + combQuality * 10 - (nameL.length / 8).coerceAtMost(20)).coerceAtLeast(5)
+                exactHits.add(food to score)
+            }
+        }
+
+        // Stage 2: 1-edit Damerau-Levenshtein typo tolerance fallback when exact/synonym hits < 5
+        if (exactHits.size < 5 && tokens.any { it.length >= 4 }) {
+            val seenCodes = exactHits.map { it.first.code }.toHashSet()
+            for (food in pool) {
+                if (food.code in seenCodes) continue
+                val nameL = food.name.lowercase(Locale.US)
+                val nameWords = parseSearchTokens(nameL)
+                var allFuzzy = true
+                for (t in tokens) {
+                    val stem = stemToken(t)
+                    val matched = nameWords.any { w ->
+                        w.startsWith(stem) || (t.length >= 4 && isWithinOneEdit(t, w)) || (stem.length >= 4 && isWithinOneEdit(stem, w))
+                    }
+                    if (!matched) {
+                        allFuzzy = false
+                        break
+                    }
+                }
+                if (allFuzzy) {
+                    val score = (35 - (nameL.length / 8).coerceAtMost(20)).coerceAtLeast(1)
+                    exactHits.add(food to score)
+                }
+            }
+        }
+
+        return exactHits
+            .sortedByDescending { it.second }
+            .take(limit)
+            .map { it.first }
+    }
+
+    fun commonNutrientName(code: String, fallback: String): String =
+        IfctConstants.COMMON_NUTRIENT_NAMES[code]?.first ?: fallback
+
+    fun chemicalNutrientSub(code: String): String? =
+        IfctConstants.COMMON_NUTRIENT_NAMES[code]?.second
+
+    /**
+     * Fallback energy calculation for IFCT foods (like Group T cooking oils) where `enerc` is missing
+     * in the raw CSV but fatty acids / macros are present. Returns energy in kJ per 100g.
+     */
+    fun effectiveEnergyKjPer100(food: FoodItem): Double {
+        val raw = food.values["enerc"] ?: 0.0
+        if (raw > 0.0) return raw
+        val prot = food.values["protcnt"] ?: 0.0
+        val carb = food.values["choavldf"] ?: 0.0
+        var fat = food.values["fatce"] ?: 0.0
+        if (fat <= 0.0) {
+            val faSum = (food.values["fasat"] ?: 0.0) + (food.values["fams"] ?: 0.0) + (food.values["fapu"] ?: 0.0)
+            if (faSum > 0.0) fat = faSum
+            else if (food.code.startsWith("T")) fat = 99.5
+        }
+        val kcal = prot * 4.0 + carb * 4.0 + fat * 9.0
+        return kcal * 4.184
+    }
+
+    /** Context-aware realistic portion presets (no katori for oils or 240g cup for spices!). */
+    fun portionPresetsForFood(food: FoodItem): List<PortionPreset> {
+        val code = food.code
+        val nameLower = food.name.lowercase(Locale.US)
+        return when {
+            isTabletSupplement(food) -> listOf(
+                PortionPreset(50, "½ tab"), PortionPreset(100, "1 tab"), PortionPreset(200, "2 tabs")
+            )
+            code == "X002" -> listOf(
+                PortionPreset(30, "30g · 1 scoop"), PortionPreset(45, "45g"), PortionPreset(60, "60g · 2 scoops"), PortionPreset(100, "100g")
+            )
+            code.startsWith("T") || nameLower.contains("oil") || nameLower.contains("ghee") || nameLower.contains("butter") -> listOf(
+                PortionPreset(5, "5g · 1 tsp"), PortionPreset(15, "15g · 1 tbsp"), PortionPreset(30, "30g"), PortionPreset(100, "100g")
+            )
+            code.startsWith("G") -> listOf(
+                PortionPreset(2, "2g · pinch"), PortionPreset(5, "5g · 1 tsp"), PortionPreset(10, "10g · 1 tbsp"), PortionPreset(25, "25g"), PortionPreset(100, "100g")
+            )
+            code.startsWith("H") || code == "X008" || code == "X009" || code == "X013" -> listOf(
+                PortionPreset(10, "10g"), PortionPreset(20, "20g · handful"), PortionPreset(30, "30g"), PortionPreset(50, "50g"), PortionPreset(100, "100g")
+            )
+            code.startsWith("M") || code == "X012" -> listOf(
+                PortionPreset(50, "50g · 1 egg"), PortionPreset(100, "100g · 2 eggs"), PortionPreset(150, "150g · 3 eggs"), PortionPreset(200, "200g")
+            )
+            (code.startsWith("L") && nameLower.contains("milk")) || code == "X010" -> listOf(
+                PortionPreset(100, "100ml"), PortionPreset(150, "150ml · cup"), PortionPreset(250, "250ml · glass"), PortionPreset(500, "500ml")
+            )
+            else -> listOf(
+                PortionPreset(30, "30g"), PortionPreset(50, "50g"), PortionPreset(100, "100g"), PortionPreset(150, "150g · katori"), PortionPreset(200, "200g")
+            )
+        }
+    }
+
+    fun getDietCategory(tags: String): DietCategory {
+        val t = tags.lowercase(Locale.US)
+        return when {
+            t.contains("vegetarian") -> DietCategory.VEG
+            t.contains("eggetarian") -> DietCategory.EGG
+            else -> DietCategory.NONVEG
+        }
+    }
+
+    fun getDietLabel(tags: String): String {
+        val t = tags.lowercase(Locale.US)
+        return when {
+            t.contains("vegetarian") -> "Veg"
+            t.contains("eggetarian") -> "Egg"
+            t.contains("fishetarian") -> "Fish"
+            else -> "Meat"
+        }
+    }
+
+    fun matchesDietFilter(tags: String, dietFilter: String): Boolean {
+        if (dietFilter == "all") return true
+        val t = tags.lowercase(Locale.US)
+        return when (dietFilter) {
+            "veg" -> t.contains("vegetarian")
+            "egg" -> t.contains("eggetarian") && !t.contains("vegetarian")
+            "fish" -> t.contains("fishetarian") && !t.contains("vegetarian") && !t.contains("eggetarian")
+            "nonveg" -> t.contains("nonveg") && !t.contains("fishetarian") && !t.contains("eggetarian")
+            else -> true
+        }
+    }
+
+    fun isTabletSupplement(food: FoodItem): Boolean {
+        if (food.code == "X003") return true
+        if (food.code.startsWith("DSLD_")) {
+            val s = "${food.scientificName} ${food.name}".lowercase(Locale.US)
+            return !s.contains("powder") && !s.contains("scoop") && !s.contains("liquid")
+        }
+        val n = food.name.lowercase(Locale.US)
+        return food.groupName.equals("Supplements", ignoreCase = true) &&
+            (n.contains("tablet") || n.contains("capsule") || n.contains("multivitamin") || n.contains("tab"))
+    }
+
+    fun formatQuantity(food: FoodItem, amount: Int): String {
+        if (!isTabletSupplement(food)) return "${amount}g"
+        val tabs = amount / 100.0
+        return when {
+            amount == 50 -> "½ tab"
+            amount == 100 -> "1 tab"
+            amount % 100 == 0 -> "${amount / 100} tabs"
+            else -> "${trimZeros(String.format(Locale.US, "%.1f", tabs))} tabs"
+        }
+    }
+
+    fun realisticServingGrams(food: FoodItem): Int =
+        food.defaultGrams ?: IfctConstants.REALISTIC_SERVINGS[food.code.firstOrNull() ?: 'D'] ?: 100
+
+    fun scaledValue(food: FoodItem, code: String, grams: Int): Double {
+        val base = if (code == "enerc") effectiveEnergyKjPer100(food) else (food.values[code] ?: 0.0)
+        return base * (grams / 100.0)
+    }
+
+    fun scaledError(food: FoodItem, code: String, grams: Int): Double =
+        (food.errors[code] ?: 0.0) * (grams / 100.0)
+
+    private val CANONICAL_UG_CODES = setOf(
+        "vita", "retol", "cartbeq", "folsum", "biot", "vitd", "ergcal", "chocal", "doh25",
+        "vitk", "vitk1", "vitk2", "vitb12", "se", "cr", "mo"
+    )
+    private val CANONICAL_MG_CODES = setOf(
+        "thia", "ribf", "nia", "pantac", "vitb6c", "vitc", "vite", "choln",
+        "ca", "fe", "mg", "p", "k", "na", "zn", "cu", "mn"
+    )
+
+    fun databaseBadgeLabel(food: FoodItem): String = when {
+        food.code.startsWith("REC_") -> "My Recipe"
+        food.code.startsWith("CUST_") -> "Custom"
+        food.code.startsWith("INDB_") -> "INDB"
+        food.code.startsWith("USDA_") -> "USDA"
+        food.code.startsWith("OFF_") -> "Packaged"
+        food.code.startsWith("DSLD_") -> "NIH DSLD"
+        else -> "IFCT"
+    }
+
+    /** Formats nutrient using unified canonical units so intake values & RDA targets always share the same unit. */
+    fun formatNutrient(code: String, rawVal: Double, meta: NutrientMeta?, useKcal: Boolean): FormattedValue {
+        if (code == "enerc") {
+            return if (useKcal) {
+                val kcal = rawVal / 4.184
+                val str = if (kcal < 10.0) String.format(Locale.US, "%.1f", kcal) else kcal.roundToInt().toString()
+                FormattedValue(trimZeros(str), "kcal")
+            } else {
+                FormattedValue(rawVal.roundToInt().toString(), "kJ")
+            }
+        }
+        var unit: String
+        var scaled: Double
+        when (code) {
+            in CANONICAL_UG_CODES -> {
+                unit = "µg"
+                scaled = rawVal * 1_000_000.0
+            }
+            in CANONICAL_MG_CODES -> {
+                unit = "mg"
+                scaled = rawVal * 1_000.0
+            }
+            else -> {
+                val factor = meta?.factor ?: 1.0
+                val rawUnit = meta?.unit ?: "g"
+                unit = if (rawUnit == "ug") "µg" else rawUnit
+                scaled = rawVal * factor
+                if (unit == "µg" && scaled >= 1000.0) {
+                    scaled /= 1000.0
+                    unit = "mg"
+                } else if (unit == "mg" && scaled >= 10000.0) {
+                    scaled /= 1000.0
+                    unit = "g"
+                }
+            }
+        }
+        val str = when {
+            scaled == 0.0 -> "0"
+            scaled >= 1000.0 -> String.format(Locale.US, "%,d", scaled.roundToInt())
+            scaled >= 100.0 -> String.format(Locale.US, "%.1f", scaled)
+            scaled >= 1.0 -> String.format(Locale.US, "%.2f", scaled)
+            scaled >= 0.01 -> String.format(Locale.US, "%.2f", scaled)
+            scaled >= 0.001 -> String.format(Locale.US, "%.3f", scaled)
+            else -> String.format(Locale.US, "%.1e", scaled)
+        }
+        return FormattedValue(trimZeros(str), unit)
+    }
+
+    private fun trimZeros(s: String): String {
+        if (s.contains('e') || s.contains('E') || !s.contains('.')) return s
+        return s.trimEnd('0').trimEnd('.')
+    }
+
+    fun formatCleanTarget(code: String, rawVal: Double, meta: NutrientMeta?, useKcal: Boolean): String {
+        val fmt = formatNutrient(code, rawVal, meta, useKcal)
+        val num = fmt.value.replace(",", "").toDoubleOrNull() ?: 0.0
+        val str = when {
+            num >= 1000.0 -> String.format(Locale.US, "%,d", num.roundToInt())
+            num >= 100.0 -> num.roundToInt().toString()
+            num >= 10.0 -> trimZeros(String.format(Locale.US, "%.1f", num))
+            else -> trimZeros(String.format(Locale.US, "%.2f", num))
+        }
+        return "$str ${fmt.unit}"
+    }
+
+    /**
+     * Research-backed personalized calorie & macro calculator:
+     * - BMR: Mifflin-St Jeor (Academy of Nutrition and Dietetics gold-standard predictive equation)
+     * - Activity: Standard PAL multipliers (1.2 / 1.375 / 1.55 / 1.725 / 1.9)
+     * - Protein: ICMR-NIN 0.83 g/kg (sedentary), 1.2 g/kg (active maintain),
+     *            Morton et al. (2018, BJSM) 1.62 g/kg (lean gain), 1.8 g/kg (fat loss lean preservation)
+     * - High-BMI Safeguard: For BMI >= 30, uses adjusted reference weight (BMI-25 weight + 25% excess)
+     * - Fiber: 14 g per 1,000 kcal (clamped 25–45 g)
+     */
+    fun computePersonalTargets(body: UserBodyProfile): ResolvedTargets {
+        val w = body.weightKg.coerceIn(30.0, 220.0)
+        val h = body.heightCm.coerceIn(120, 230)
+        val age = body.age.coerceIn(15, 90)
+        val isFem = body.sex == "female"
+
+        val baseBmr = 10.0 * w + 6.25 * h - 5.0 * age + (if (isFem) -161.0 else 5.0)
+        val bmr = baseBmr.roundToInt().coerceAtLeast(1000)
+
+        val pal = when (body.activity) {
+            "sedentary" -> 1.2
+            "light" -> 1.375
+            "moderate" -> 1.55
+            "active" -> 1.725
+            "very_active" -> 1.9
+            else -> 1.55
+        }
+        val tdee = (baseBmr * pal).roundToInt()
+
+        val floorKcal = if (isFem) 1200 else 1500
+        val paceDelta = (body.paceKgPerWeek.coerceIn(0.15, 0.8) * 1100.0).roundToInt()
+        val calcKcal = when (body.goal) {
+            "lose" -> {
+                val safeMin = maxOf(floorKcal, (tdee * 0.70).roundToInt())
+                (tdee - paceDelta).coerceAtLeast(safeMin)
+            }
+            "gain" -> tdee + paceDelta
+            else -> tdee
+        }
+        val finalKcal = (body.customKcal ?: calcKcal).coerceIn(1000, 6000)
+
+        val hMeters = h / 100.0
+        val bmi = w / (hMeters * hMeters)
+        val useAdj = bmi >= 30.0
+        val refW = if (useAdj) {
+            val w25 = 25.0 * hMeters * hMeters
+            w25 + 0.25 * (w - w25)
+        } else w
+
+        val baseProtPerKg = when (body.proteinTier) {
+            "baseline" -> IfctConstants.activeRules.proteinPerKg
+            "active" -> 1.2
+            "muscle" -> 1.62
+            "cut" -> 2.0
+            else -> 1.2
+        }
+        // Small +0.2 g/kg lean-mass safeguard when lifting/active in a calorie deficit
+        val protPerKg = if (body.goal == "lose" && (body.proteinTier == "active" || body.proteinTier == "muscle")) {
+            (baseProtPerKg + 0.18).coerceAtMost(2.0)
+        } else baseProtPerKg
+        val finalProt = (body.customProteinG?.toDouble() ?: (refW * protPerKg)).coerceIn(35.0, 300.0)
+        val fatG = (finalKcal * (IfctConstants.activeRules.fatEnergyPct / 100.0) / 9.0).coerceAtLeast(30.0)
+        val carbsG = ((finalKcal - finalProt * 4.0 - fatG * 9.0) / 4.0).coerceAtLeast(IfctConstants.activeRules.carbsG)
+        val fiberG = ((finalKcal / 1000.0) * 14.0).coerceIn(25.0, 45.0)
+
+        val baseProfileKey = when {
+            isFem && (body.activity == "sedentary" || body.activity == "light") -> "fem_sed"
+            isFem -> "fem_mod"
+            body.activity == "sedentary" || body.activity == "light" -> "male_sed"
+            else -> "male_mod"
+        }
+        val goalLabel = when (body.goal) {
+            "lose" -> "Fat Loss"
+            "gain" -> "Lean Gain"
+            else -> "Maintain"
+        }
+        val summary = "${String.format(Locale.US, "%,d", finalKcal)} kcal · ${finalProt.roundToInt()}g P · $goalLabel"
+
+        return ResolvedTargets(
+            kcalTarget = finalKcal,
+            proteinG = finalProt,
+            carbsG = carbsG,
+            fatG = fatG,
+            fiberG = fiberG,
+            weightKg = refW,
+            bmr = bmr,
+            tdee = tdee,
+            bmi = bmi,
+            proteinPerKgUsed = protPerKg,
+            usedAdjustedWeight = useAdj,
+            baseProfileKey = baseProfileKey,
+            summaryLabel = summary
+        )
+    }
+
+    /** Unified target resolver used across Home, Full Day Nutrition, Explore, Gap Engine, and More. */
+    fun effectiveTargets(profileKey: String, body: UserBodyProfile = IfctConstants.activeBodyProfile): ResolvedTargets {
+        if (body.usePersonal) return computePersonalTargets(body)
+        val prof = IfctConstants.ICMR_BY_KEY[profileKey] ?: IfctConstants.ICMR_PROFILES.first()
+        val r = IfctConstants.activeRules
+        val protG = prof.weightKg * r.proteinPerKg
+        val fatG = prof.kcalTarget * (r.fatEnergyPct / 100.0) / 9.0
+        val fibG = prof.rda["fibtg"] ?: 30.0
+        return ResolvedTargets(
+            kcalTarget = prof.kcalTarget,
+            proteinG = protG,
+            carbsG = r.carbsG,
+            fatG = fatG,
+            fiberG = fibG,
+            weightKg = prof.weightKg,
+            bmr = (prof.kcalTarget * 0.68).roundToInt(),
+            tdee = prof.kcalTarget,
+            bmi = 22.0,
+            proteinPerKgUsed = r.proteinPerKg,
+            usedAdjustedWeight = false,
+            baseProfileKey = prof.key,
+            summaryLabel = prof.title
+        )
+    }
+
+    fun getRdaInfo(
+        code: String,
+        rawVal: Double,
+        meta: NutrientMeta?,
+        profileKey: String,
+        useKcal: Boolean
+    ): RdaInfo? {
+        val t = effectiveTargets(profileKey)
+        val prof = IfctConstants.ICMR_BY_KEY[t.baseProfileKey] ?: IfctConstants.ICMR_PROFILES.first()
+        var target = when (code) {
+            "enerc" -> t.kcalTarget * 4.184
+            "protcnt" -> t.proteinG
+            "choavldf" -> t.carbsG
+            "fatce" -> t.fatG
+            "fibtg" -> t.fiberG
+            // IOM / WHO-FAO paired amino acid DRIs split evenly (Met+Cys = 19 mg/kg; Phe+Tyr = 33 mg/kg)
+            "met", "cys" -> 0.0095 * t.weightKg
+            "phe", "tyr" -> 0.0165 * t.weightKg
+            else -> prof.rda[code]
+        }
+        if (target == null && meta?.rdaMale != null) {
+            target = if (meta.rdaMale < 0.0) abs(meta.rdaMale) * t.weightKg else meta.rdaMale
+        }
+        // Vitamin A UL applies ONLY to preformed Retinol (retol), and Folate UL applies ONLY to synthetic folic acid (never natural food folate)!
+        val ul = when (code) {
+            "vita", "folsum" -> null
+            else -> IfctConstants.activeRules.upperLimitsGrams[code] ?: meta?.upperLimit
+        }
+        if (target == null && ul == null) return null
+
+        var pct: Double? = null
+        var pctStr = ""
+        var targetStr = ""
+        if (target != null && target > 0.0) {
+            pct = (rawVal / target) * 100.0
+            pctStr = when {
+                pct >= 1.0 -> "${pct.roundToInt()}%"
+                pct > 0.0 -> String.format(Locale.US, "%.1f%%", pct)
+                else -> "0%"
+            }
+            targetStr = formatCleanTarget(code, target, meta, useKcal)
+        }
+
+        var ulStr: String? = null
+        var overUl = false
+        var nearUl = false
+        if (ul != null && ul > 0.0) {
+            ulStr = formatCleanTarget(code, ul, meta, useKcal)
+            overUl = rawVal > ul
+            nearUl = !overUl && rawVal >= ul * 0.8
+        }
+        return RdaInfo(pct, pctStr, targetStr, ulStr, overUl, nearUl, target)
+    }
+
+    fun parseLanguages(langStr: String): List<RegionalName> {
+        if (langStr.isBlank()) return emptyList()
+        val regex = Regex("""^([A-Za-z]+\.)\s*(.+)$""")
+        return langStr.trimEnd('.').split(';').map { it.trim() }.filter { it.isNotEmpty() }.map { part ->
+            val m = regex.matchEntire(part)
+            if (m != null) RegionalName(IfctConstants.LANG_ABBR[m.groupValues[1]] ?: m.groupValues[1], m.groupValues[2])
+            else RegionalName("Local", part)
+        }.sortedBy { if (it.language == "Hindi") 0 else 1 }
+    }
+
+    // Molecular weights (g/mol) for exact biochemical molar ratio calculations
+    private const val MW_PHYTATE = 660.04
+    private const val MW_IRON = 55.845
+    private const val MW_ZINC = 65.38
+    private const val MW_VITC = 176.12
+
+    private fun currentFaoPattern(): List<Triple<String, String, Double>> {
+        val r = IfctConstants.activeRules
+        return listOf(
+            Triple("his", "Histidine", r.faoHis),
+            Triple("ile", "Isoleucine", r.faoIle),
+            Triple("leu", "Leucine", r.faoLeu),
+            Triple("lys", "Lysine", r.faoLys),
+            Triple("saa", "Met+Cys", r.faoSaa),
+            Triple("aaa", "Phe+Tyr", r.faoAaa),
+            Triple("thr", "Threonine", r.faoThr),
+            Triple("trp", "Tryptophan", r.faoTrp),
+            Triple("val", "Valine", r.faoVal)
+        )
+    }
+
+    /**
+     * Computes FAO 2013 Amino Acid Score (AAS %) & limiting amino acid.
+     * Combines SAA (Met + Cys) and AAA (Phe + Tyr) per FAO/WHO/UNU guidelines.
+     * Returns Pair(aasPercent, limitingCodeOrLabel) or null if EAA data is unavailable.
+     */
+    private fun computeFaoAminoAcidScore(getVal: (String) -> Double): Triple<Int, String, String>? {
+        val totalProt = getVal("protcnt")
+        if (totalProt <= 0.5) return null
+
+        val vals = mapOf(
+            "his" to getVal("his"),
+            "ile" to getVal("ile"),
+            "leu" to getVal("leu"),
+            "lys" to getVal("lys"),
+            "saa" to (getVal("met") + getVal("cys")),
+            "aaa" to (getVal("phe") + getVal("tyr")),
+            "thr" to getVal("thr"),
+            "trp" to getVal("trp"),
+            "val" to getVal("val")
+        )
+        val eaaSum = vals.values.sum()
+        if (eaaSum <= 0.01) return null
+
+        // If mixed with packaged/INDB foods lacking EAA profiles, normalize to the EAA-profiled protein fraction
+        val effectiveProt = if (eaaSum / totalProt < 0.22) (eaaSum / 0.42).coerceAtLeast(0.5) else totalProt
+
+        var minRatio = Double.POSITIVE_INFINITY
+        var limitingCode = ""
+        var limitingLabel = ""
+        for ((code, label, refMgPerG) in currentFaoPattern()) {
+            val mgPerG = ((vals[code] ?: 0.0) * 1000.0) / effectiveProt
+            val ratio = (mgPerG / refMgPerG) * 100.0
+            if (ratio < minRatio) {
+                minRatio = ratio
+                limitingCode = if (code == "saa") "met" else if (code == "aaa") "phe" else code
+                limitingLabel = label
+            }
+        }
+        if (minRatio.isInfinite()) return null
+        return Triple(minRatio.roundToInt().coerceAtMost(150), limitingCode, limitingLabel)
+    }
+
+    fun computeRatios(
+        nutrientsByCode: Map<String, NutrientMeta>,
+        profileKey: String,
+        useKcal: Boolean,
+        getVal: (String) -> Double
+    ): List<RatioCardData> {
+        val totalProt = getVal("protcnt")
+        val aas = computeFaoAminoAcidScore(getVal)
+        val eaaVal = if (aas != null) "${aas.first}%" else "—"
+        val eaaSub = when {
+            aas != null && aas.first >= 100 -> "Complete (FAO)"
+            aas != null && aas.first >= 75 -> "Good, Low ${aas.third}"
+            aas != null -> "Limiting: ${aas.third}"
+            totalProt > 0.5 -> "EAA data N/A"
+            else -> "No protein"
+        }
+
+        val o6 = getVal("facn6").takeIf { it > 0 } ?: getVal("f18d2cn6")
+        val o3 = getVal("facn3").takeIf { it > 0 } ?: getVal("f18d3n3")
+        val oVal = if (o3 > 0 && o6 > 0) (if (o6 / o3 >= 10) (o6 / o3).roundToInt().toString() else String.format(Locale.US, "%.1f", o6 / o3)) + " : 1" else if (o3 > 0) "ω-3 Rich" else "—"
+        val oNote = if (o3 > 0 && o6 > 0) when { o6 / o3 <= 4 -> "Optimal"; o6 / o3 <= 10 -> "Moderate"; else -> "High ω-6" } else if (o3 > 0) "Anti-inflammatory" else "Fatty acid N/A"
+
+        val k = getVal("k"); val na = getVal("na")
+        val kVal = if (k > 0 && na > 0) (if (k / na >= 10) (k / na).roundToInt().toString() else String.format(Locale.US, "%.1f", k / na)) + " : 1" else if (k > 0) "No Na" else "—"
+        val kNote = if (k > 0 && na > 0) (if (k / na >= 2) "Heart-friendly" else "Target ≥2:1") else if (k > 0) "Low sodium" else "—"
+
+        val ca = getVal("ca"); val mg = getVal("mg")
+        val cVal = if (ca > 0 && mg > 0) (if (ca / mg >= 10) (ca / mg).roundToInt().toString() else String.format(Locale.US, "%.1f", ca / mg)) + " : 1" else "—"
+        val cNote = if (ca > 0 && mg > 0) when { ca / mg in 1.0..2.5 -> "Balanced"; ca / mg > 2.5 -> "Ca-heavy"; else -> "Mg-heavy" } else "—"
+
+        val zn = getVal("zn"); val cu = getVal("cu")
+        val zVal = if (zn > 0 && cu > 0) (if (zn / cu >= 10) (zn / cu).roundToInt().toString() else String.format(Locale.US, "%.1f", zn / cu)) + " : 1" else "—"
+        val zNote = if (zn > 0 && cu > 0) when { zn / cu in 8.0..15.0 -> "Ideal"; zn / cu > 15 -> "Zn-heavy"; else -> "Cu-rich" } else "—"
+
+        val ratios = mutableListOf(
+            RatioCardData("Protein Quality (AAS)", eaaVal, eaaSub),
+            RatioCardData("Omega-6 : Omega-3", oVal, oNote),
+            RatioCardData("Potassium : Sodium", kVal, kNote),
+            RatioCardData("Calcium : Magnesium", cVal, cNote),
+            RatioCardData("Zinc : Copper", zVal, zNote)
+        )
+
+        // Live EFSA / WHO Phytate : Zinc Molar Ratio when phytate & zinc are present
+        val phyt = getVal("phytac")
+        if (phyt > 0.0 && zn > 0.0) {
+            val phyZnMolar = (phyt / MW_PHYTATE) / (zn / MW_ZINC)
+            val pzVal = if (phyZnMolar >= 10.0) "${phyZnMolar.roundToInt()} : 1" else "${String.format(Locale.US, "%.1f", phyZnMolar)} : 1"
+            val pzNote = when {
+                phyZnMolar < IfctConstants.activeRules.phyZnModerate -> "High Zn absorption"
+                phyZnMolar <= IfctConstants.activeRules.phyZnLow -> "Moderate (30%)"
+                else -> "Low Zn bioavailability"
+            }
+            ratios.add(RatioCardData("Phytate : Zinc", pzVal, pzNote))
+        }
+
+        return ratios
+    }
+
+    /**
+     * Research-Grade Clinical & Bioavailability Insights Engine:
+     * - Preformed Retinol & Micronutrient UL Alerts (ICMR-NIN / IOM)
+     * - Hurrell & Egli Phytate:Iron & Ascorbic Acid:Iron (2:1 / 4:1) Molar Ratios with exact missing Vit C mg
+     * - EFSA / WHO / IZiNCG Phytate:Zinc (>15:1) Molar Ratio
+     * - ICMR-NIN 2024 Saturated Fat Quality Guardrail (<7% kcal)
+     * - Oxalate Calcium Binding, Fat-Soluble Vitamin Absorption, and Vitamin D–Calcium Synergy
+     */
+    fun computeBioNudges(
+        totals: Map<String, Double>,
+        nutrientsByCode: Map<String, NutrientMeta>,
+        profileKey: String,
+        useKcal: Boolean
+    ): List<BioNudge> {
+        val out = mutableListOf<BioNudge>()
+        val uls = mutableListOf<String>()
+
+        // 1. Preformed Retinol (retol) UL (3,000 µg = 3e-3 g) — never beta-carotene
+        val retolVal = totals["retol"] ?: 0.0
+        if (retolVal > IfctConstants.activeRules.retinolUlUg * 1e-6) {
+            val fmt = formatNutrient("retol", retolVal, nutrientsByCode["retol"], useKcal)
+            uls.add("Preformed Vitamin A (${fmt.value} ${fmt.unit})")
+        }
+        for (c in IfctConstants.CORE_MICROS) {
+            if (c == "vita") continue
+            val meta = nutrientsByCode[c] ?: continue
+            val v = totals[c] ?: 0.0
+            val rda = getRdaInfo(c, v, meta, profileKey, useKcal)
+            if (rda?.overUl == true) {
+                val fmt = formatNutrient(c, v, meta, useKcal)
+                uls.add("${commonNutrientName(c, meta.name)} (${fmt.value} ${fmt.unit})")
+            }
+        }
+        if (uls.isNotEmpty()) {
+            out.add(BioNudge("Upper Limit Alert", uls.joinToString(", "), isWarning = true))
+        }
+
+        // 2. Hurrell & Egli Phytate:Iron & Vitamin C:Iron Molar Ratio (exact stoichiometry)
+        val phytG = totals["phytac"] ?: 0.0
+        val feG = totals["fe"] ?: 0.0
+        val vitcG = totals["vitc"] ?: 0.0
+        if (phytG > 0.0 && feG > 0.002) {
+            val phyFeMolar = (phytG / MW_PHYTATE) / (feG / MW_IRON)
+            val vitcFeMolar = (vitcG / MW_VITC) / (feG / MW_IRON)
+            val r = IfctConstants.activeRules
+            val targetVitcRatio = if (phyFeMolar > r.phyFeHigh) r.vitcFeHighTarget else r.vitcFeTarget
+            if (phyFeMolar > r.phyFeAlert && vitcFeMolar < targetVitcRatio) {
+                val neededVitcMg = ((targetVitcRatio * (feG / MW_IRON) * MW_VITC - vitcG) * 1000.0).coerceAtLeast(15.0).roundToInt()
+                val ratioStr = String.format(Locale.US, "%.1f", phyFeMolar)
+                out.add(
+                    BioNudge(
+                        "Iron Bioavailability (Phy:Fe $ratioStr:1)",
+                        "Phytates inhibit non-heme iron—add ~${neededVitcMg} mg Vitamin C (lemon, amla, or guava) to reach the ${targetVitcRatio.toInt()}:1 absorption ratio."
+                    )
+                )
+            }
+        }
+
+        // 3. EFSA / WHO / IZiNCG Phytate:Zinc Molar Ratio (>15:1 = Low bioavailability)
+        val znG = totals["zn"] ?: 0.0
+        if (phytG > 0.0 && znG > 0.002) {
+            val phyZnMolar = (phytG / MW_PHYTATE) / (znG / MW_ZINC)
+            if (phyZnMolar > IfctConstants.activeRules.phyZnLow) {
+                out.add(
+                    BioNudge(
+                        "Zinc Absorption (Phy:Zn ${phyZnMolar.roundToInt()}:1)",
+                        "Above the 15:1 WHO/EFSA threshold—soaking/fermenting dals & grains or adding curd/eggs improves zinc uptake."
+                    )
+                )
+            }
+        }
+
+        // 4. ICMR-NIN 2024 Saturated Fat Guardrail (<7% of daily calories)
+        val totalKcal = (totals["enerc"] ?: 0.0) / 4.184
+        val satFatG = totals["fasat"] ?: 0.0
+        if (totalKcal >= 400.0 && satFatG > 0.0) {
+            val satPct = (satFatG * 9.0 / totalKcal) * 100.0
+            if (satPct > IfctConstants.activeRules.satFatAlertPct) {
+                out.add(
+                    BioNudge(
+                        "Saturated Fat (${String.format(Locale.US, "%.1f", satPct)}% kcal)",
+                        "ICMR-NIN 2024 advises <7% calories from saturated fat—balance ghee/butter with mustard oil, groundnut oil, or nuts."
+                    )
+                )
+            }
+        }
+
+        // 5. Oxalate Calcium Binding
+        val oxalateMg = (totals["oxalt"] ?: 0.0) * 1000.0
+        if (oxalateMg > IfctConstants.activeRules.oxalateHighMg) {
+            out.add(BioNudge("Calcium Note", "Oxalates (${oxalateMg.roundToInt()} mg) bind leafy-green calcium—count milk, paneer, curd, or ragi toward daily calcium."))
+        }
+
+        // 6. Fat-Soluble Vitamin Absorption (A, D, E, K)
+        val fatG = totals["fatce"] ?: 0.0
+        val hasFatSoluble = (totals["vita"] ?: 0.0) > 200e-6 || (totals["vitk"] ?: 0.0) > 20e-6 || (totals["vite"] ?: 0.0) > 3e-3
+        if (totalKcal > 350.0 && fatG < IfctConstants.activeRules.lowFatAlertG && hasFatSoluble) {
+            out.add(BioNudge("Fat-Soluble Absorption", "Fat is low (${String.format(Locale.US, "%.1f", fatG)}g)—add 1 tsp ghee, nuts, or seeds so Vitamins A, D, E & K absorb well."))
+        }
+
+        // 7. Vitamin D & Calcium Synergy
+        val vitdPct = getRdaInfo("vitd", totals["vitd"] ?: 0.0, nutrientsByCode["vitd"], profileKey, useKcal)?.pct ?: 0.0
+        val caPct = getRdaInfo("ca", totals["ca"] ?: 0.0, nutrientsByCode["ca"], profileKey, useKcal)?.pct ?: 0.0
+        if (caPct >= 50.0 && vitdPct < 25.0) {
+            out.add(BioNudge("Vitamin D & Calcium Synergy", "Calcium is strong (${caPct.roundToInt()}%), but Vitamin D is low (${vitdPct.roundToInt()}%)—sunlight or Vitamin D3 improves absorption."))
+        }
+
+        return out
+    }
+
+    /**
+     * Peak Research-Backed Greedy Set-Cover Gap-Filling Engine:
+     * 1. Pre-computes exact RDA targets once (O(1) per food).
+     * 2. Excludes spices, pure oils, and tablet/DSLD supplements so suggestions are always whole foods.
+     * 3. Iterative marginal-gain Set-Cover: updates remaining deficits after each pick so all 3 suggestions
+     *    work together as a synergistic mini-meal covering distinct remaining gaps.
+     * 4. Bioavailability-adjusted scoring:
+     *    - EFSA/WHO Phy:Zn > 15 discounts a food's effective zinc contribution (x0.55)
+     *    - Oxalate > 150mg discounts a food's effective calcium contribution (x0.35)
+     *    - Hurrell & Egli Phy:Fe > 1 + VitC:Fe < 2 gives a 1.45x synergy boost to Vitamin C sources
+     *    - FAO 2013 Protein Complementation: boosts foods rich in the day's limiting amino acid when AAS < 90%
+     * 5. Enforces UL safety penalties (including preformed Retinol) and calorie-efficiency weighting.
+     */
+    fun compactGapNutrientName(code: String, rawName: String): String = when (code) {
+        "vita" -> "Vit A"
+        "thia" -> "Vit B1"
+        "ribf" -> "Vit B2"
+        "nia" -> "Vit B3"
+        "pantac" -> "Vit B5"
+        "vitb6c" -> "Vit B6"
+        "biot" -> "Vit B7"
+        "folsum" -> "Folate"
+        "vitb12" -> "Vit B12"
+        "vitc" -> "Vit C"
+        "vitd" -> "Vit D"
+        "vite" -> "Vit E"
+        "vitk" -> "Vit K"
+        "choln" -> "Choline"
+        else -> commonNutrientName(code, rawName).substringBefore(" (")
+    }
+
+    fun computeGapSuggestions(
+        allFoods: List<FoodItem>,
+        thaliCodes: Set<String>,
+        totals: Map<String, Double>,
+        nutrientsByCode: Map<String, NutrientMeta>,
+        profileKey: String,
+        dietFilter: String,
+        calBudget: Int
+    ): Pair<List<Pair<String, Int>>, List<GapSuggestion>> {
+        val targetByCode = HashMap<String, Double>(32)
+        val remainingDeficit = HashMap<String, Double>(32)
+
+        for (c in IfctConstants.CORE_MICROS) {
+            if (c == "na") continue
+            val rda = getRdaInfo(c, totals[c] ?: 0.0, nutrientsByCode[c], profileKey, true)
+            val target = rda?.rawTarget ?: continue
+            if (target <= 0.0) continue
+            targetByCode[c] = target
+            val pct = rda.pct ?: 0.0
+            if (pct.roundToInt() < 100) {
+                remainingDeficit[c] = ((100.0 - pct).coerceAtLeast(0.0) / 100.0)
+            }
+        }
+
+        // USDA/INDB/OFF don't assay Biotin (biot), Molybdenum (mo), or Chromium (cr); prioritize universally assayed nutrients first!
+        val unassayedTraces = setOf("biot", "mo", "cr")
+        val sortedInitial = remainingDeficit.entries.sortedWith(
+            compareBy<Map.Entry<String, Double>> { if (it.key in unassayedTraces) 1 else 0 }
+                .thenByDescending { it.value }
+        )
+        val topGapsDisplay = sortedInitial.take(4).map { (c, def) -> c to ((1.0 - def) * 100.0).roundToInt() }
+        if (remainingDeficit.isEmpty()) return topGapsDisplay to emptyList()
+
+        val topGapCodes = topGapsDisplay.map { it.first }.toSet()
+        val priorityGapCodes = sortedInitial.take(6).map { it.key }.toSet()
+
+        // Fiber tie-breaker + biochemical state of current day
+        val fibTarget = getRdaInfo("fibtg", totals["fibtg"] ?: 0.0, nutrientsByCode["fibtg"], profileKey, true)?.rawTarget ?: 30.0
+        val fibDeficit = ((fibTarget - (totals["fibtg"] ?: 0.0)).coerceAtLeast(0.0) / fibTarget).coerceIn(0.0, 1.0)
+        val phytG = totals["phytac"] ?: 0.0
+        val feG = totals["fe"] ?: 0.0
+        val vitcG = totals["vitc"] ?: 0.0
+        val needsVitCSynergy = phytG > 0.0 && feG > 0.002 &&
+            ((phytG / MW_PHYTATE) / (feG / MW_IRON) > 1.0) &&
+            ((vitcG / MW_VITC) / (feG / MW_IRON) < 2.0)
+
+        // FAO 2013 limiting amino acid detection for complementary protein boosting
+        val dayAas = computeFaoAminoAcidScore { totals[it] ?: 0.0 }
+        val limitingAaCode = if (dayAas != null && dayAas.first < 90) dayAas.second else null
+        val currentRetol = totals["retol"] ?: 0.0
+
+        data class EligibleFood(val food: FoodItem, val servG: Int, val kcal: Int, val family: String, val groupKey: String, val ulPenalty: Double)
+        val pool = ArrayList<EligibleFood>()
+        for (f in allFoods) {
+            if (f.code.startsWith("G") || f.code.startsWith("T") || f.code == "X003") continue
+            if (f.code.startsWith("DSLD_") || isTabletSupplement(f)) continue
+            if (f.code in thaliCodes) continue
+            if (!matchesDietFilter(f.tags, dietFilter)) continue
+
+            // Practical everyday portion sizes (avoid recommending 100g raw leafy greens or oversized oil/nut portions)
+            val baseServ = realisticServingGrams(f)
+            val servG = when {
+                f.code.startsWith("C") -> baseServ.coerceAtMost(50)
+                f.code.startsWith("H") -> baseServ.coerceAtMost(25)
+                f.code.startsWith("B") -> baseServ.coerceAtMost(40)
+                else -> baseServ
+            }
+            val kcal = (scaledValue(f, "enerc", servG) / 4.184).roundToInt()
+            if (kcal > calBudget) continue
+
+            var ulPen = 0.0
+            if (currentRetol + scaledValue(f, "retol", servG) > 3000e-6) ulPen += 2.0
+            for (c in IfctConstants.CORE_MICROS) {
+                if (c == "vita" || c == "folsum") continue
+                val ul = IfctConstants.activeRules.upperLimitsGrams[c] ?: nutrientsByCode[c]?.upperLimit ?: continue
+                if ((totals[c] ?: 0.0) + scaledValue(f, c, servG) > ul) ulPen += 1.5
+            }
+            val fam = f.name.substringBefore(",").substringBefore("(").trim().lowercase(Locale.US)
+            val grpKey = f.groupName.lowercase(Locale.US).ifBlank { f.code.take(1) }
+            pool.add(EligibleFood(f, servG, kcal, fam, grpKey, ulPen))
+        }
+
+        val selected = ArrayList<GapSuggestion>(3)
+        val seenFamilies = HashSet<String>()
+        val seenGroups = HashSet<String>()
+        val workingDeficits = HashMap(remainingDeficit)
+
+        repeat(3) {
+            var bestSug: GapSuggestion? = null
+            var bestFam = ""
+            var bestGrp = ""
+            var bestClosedMap: Map<String, Double> = emptyMap()
+
+            for (item in pool) {
+                if (item.family in seenFamilies) continue
+                val f = item.food
+                val servG = item.servG
+                val oxaltMg = scaledValue(f, "oxalt", servG) * 1000.0
+                val foodPhyt = scaledValue(f, "phytac", servG)
+                val foodZn = scaledValue(f, "zn", servG)
+                val highPhyZn = foodPhyt > 0.0 && foodZn > 0.0 && ((foodPhyt / MW_PHYTATE) / (foodZn / MW_ZINC) > 15.0)
+
+                var score = 0.0
+                var hitsPriorityGap = false
+                val fills = ArrayList<GapFillItem>()
+                val closedMap = HashMap<String, Double>()
+
+                for ((c, defFrac) in workingDeficits) {
+                    if (defFrac <= 0.05) continue
+                    val target = targetByCode[c] ?: continue
+                    val addVal = scaledValue(f, c, servG)
+                    if (addVal <= 0.0) continue
+
+                    val bioMult = when {
+                        c == "ca" && oxaltMg > 150.0 -> 0.35
+                        c == "zn" && highPhyZn -> 0.55
+                        else -> 1.0
+                    }
+                    val closed = min(defFrac, (addVal * bioMult) / target)
+                    if (closed >= 0.08) {
+                        val gapPriority = when {
+                            c in topGapCodes -> 2.4
+                            c in priorityGapCodes -> 1.45
+                            else -> 0.65
+                        }
+                        if (c in priorityGapCodes) hitsPriorityGap = true
+                        var weight = (1.0 + defFrac * 2.2) * gapPriority * (if (c in unassayedTraces) 0.30 else 1.0)
+                        if (c == "vitc" && needsVitCSynergy) weight *= 1.35
+                        score += closed * weight
+                        closedMap[c] = closed
+                        val shortName = compactGapNutrientName(c, nutrientsByCode[c]?.name ?: c)
+                        fills.add(GapFillItem(c, shortName, (closed * 100.0).roundToInt()))
+                    }
+                }
+
+                if (fills.isEmpty()) continue
+                // Strongly prefer foods that actually close one of the user's top shown deficits
+                if (!hitsPriorityGap) score *= 0.45
+
+                // Fiber bonus when fiber is low
+                if (fibDeficit > 0.25) {
+                    val addFib = scaledValue(f, "fibtg", servG)
+                    if (addFib >= 2.0) score += (min(fibDeficit, addFib / fibTarget) * 0.20)
+                }
+
+                // FAO 2013 Protein Complementation bonus when day has a limiting amino acid
+                if (limitingAaCode != null) {
+                    val fProt = scaledValue(f, "protcnt", servG)
+                    val fLimAa = scaledValue(f, limitingAaCode, servG)
+                    if (fProt >= 4.0 && fLimAa > 0.0) {
+                        val densityMgPerG = (fLimAa * 1000.0) / fProt
+                        if (densityMgPerG >= 40.0) score += 0.20
+                    }
+                }
+
+                // Enforce food-group diversity (don't stack 2 leafy greens or 2 raw legumes together)
+                val groupDiversityMult = if (item.groupKey in seenGroups) 0.52 else 1.0
+                val calEfficiency = 1.0 + (1.0 - (item.kcal.toDouble() / calBudget.coerceAtLeast(150).toDouble()).coerceIn(0.0, 1.0)) * 0.14
+                val finalScore = (score * calEfficiency * groupDiversityMult) - item.ulPenalty
+
+                if (finalScore > 0.18 && (bestSug == null || finalScore > bestSug.score)) {
+                    // Show closed top-deficit nutrients first so the green line directly matches LOWEST TODAY
+                    fills.sortWith(
+                        compareByDescending<GapFillItem> { it.code in topGapCodes }
+                            .thenByDescending { it.closedPct }
+                    )
+                    bestSug = GapSuggestion(f, servG, item.kcal, finalScore, fills.take(3))
+                    bestFam = item.family
+                    bestGrp = item.groupKey
+                    bestClosedMap = closedMap
+                }
+            }
+
+            if (bestSug != null) {
+                selected.add(bestSug)
+                seenFamilies.add(bestFam)
+                seenGroups.add(bestGrp)
+                for ((c, closed) in bestClosedMap) {
+                    workingDeficits[c] = ((workingDeficits[c] ?: 0.0) - closed).coerceAtLeast(0.0)
+                }
+            }
+        }
+
+        return topGapsDisplay to selected
+    }
+}

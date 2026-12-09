@@ -1,0 +1,1147 @@
+package com.katori.ifct.ui
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.katori.ifct.model.FoodItem
+import com.katori.ifct.model.GapSuggestion
+import com.katori.ifct.model.IfctConstants
+import com.katori.ifct.model.IfctMath
+import com.katori.ifct.model.ThaliEntry
+import com.katori.ifct.ui.theme.FoodMetaText
+import com.katori.ifct.ui.theme.KatoriBowlArc
+import com.katori.ifct.ui.theme.KatoriChip
+import com.katori.ifct.ui.theme.KatoriFonts
+import com.katori.ifct.ui.theme.LocalKatoriPalette
+import kotlinx.coroutines.delay
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.IntOffset
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/**
+ * Katori v4.0 Home Screen:
+ * - Functional Steaming Bowl filling toward daily calorie target + subtle breathing steam on goal
+ * - Elevated Expandable "Close Your Gaps" directly attached below Micronutrients 12/24 bar
+ * - Clean Eaten/Planned checkmark circle (○ -> ✓) + Long-press to reorder (zero permanent drag handle clutter!)
+ * - Generous +140dp bottom scroll breathing room so floating dock never overlaps content
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ThaliHomeScreen(
+    ui: KatoriUiState,
+    vm: KatoriViewModel,
+    bottomPadding: PaddingValues
+) {
+    val p = LocalKatoriPalette.current
+    val haptic = LocalHapticFeedback.current
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    val rowHeightPx = with(density) { 68.dp.toPx() }
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) focusManager.clearFocus()
+    }
+
+    var draggingCode by remember { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var draggingIndex by remember { mutableIntStateOf(-1) }
+
+    val targets = IfctMath.effectiveTargets(ui.profileKey, ui.bodyProfile)
+    val kcalTarget = targets.kcalTarget
+
+    val totalKj = ui.thaliTotals["enerc"] ?: 0.0
+    val rawKcal = (totalKj / 4.184).roundToInt()
+    val totalKcal: Int by animateIntAsState(
+        targetValue = rawKcal,
+        animationSpec = tween(320, easing = FastOutSlowInEasing),
+        label = "homeKcalAnim"
+    )
+    val protG = ui.thaliTotals["protcnt"] ?: 0.0
+    val carbG = ui.thaliTotals["choavldf"] ?: 0.0
+    val fatG = ui.thaliTotals["fatce"] ?: 0.0
+    val animProt: Float by animateFloatAsState(protG.toFloat(), tween(340, easing = FastOutSlowInEasing), label = "animP")
+    val animCarb: Float by animateFloatAsState(carbG.toFloat(), tween(340, easing = FastOutSlowInEasing), label = "animC")
+    val animFat: Float by animateFloatAsState(fatG.toFloat(), tween(340, easing = FastOutSlowInEasing), label = "animF")
+
+    val macroCal = protG * 4.0 + carbG * 4.0 + fatG * 9.0
+    val pPct = if (macroCal > 0) ((protG * 4.0 / macroCal) * 100.0).roundToInt() else 0
+    val cPct = if (macroCal > 0) ((carbG * 4.0 / macroCal) * 100.0).roundToInt() else 0
+    val fPct = if (macroCal > 0) (100 - pPct - cPct).coerceAtLeast(0) else 0
+    val totalMicros = IfctConstants.CORE_MICROS.size
+    val microPct = ui.microScorePct
+    val animMicroCount: Int by animateIntAsState(ui.microsMetCount, tween(340, easing = FastOutSlowInEasing), label = "animMicroC")
+    val animMicroPct: Int by animateIntAsState(microPct, tween(340, easing = FastOutSlowInEasing), label = "animMicroPct")
+    val animMicroBar: Float by animateFloatAsState(
+        targetValue = (microPct / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(380, easing = FastOutSlowInEasing),
+        label = "animMicroBar"
+    )
+
+    val bowlFill = (rawKcal.toFloat() / kcalTarget.toFloat()).coerceIn(0f, 1f)
+    val goalReached = microPct >= 75 || rawKcal >= kcalTarget || protG >= targets.proteinG
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) { focusManager.clearFocus() },
+        contentPadding = PaddingValues(
+            top = 12.dp,
+            bottom = bottomPadding.calculateBottomPadding() + 144.dp
+        )
+    ) {
+        // 1. OPEN-CANVAS HERO CALORIE INSTRUMENT + FUNCTIONAL STEAMING BOWL
+        item(key = "hero_summary") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            focusManager.clearFocus()
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            vm.openSubRoute(SubRoute.THALI_DETAIL)
+                        },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = String.format(Locale.US, "%,d", totalKcal),
+                                style = TextStyle(
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 48.sp,
+                                    lineHeight = 50.sp,
+                                    letterSpacing = (-1.6).sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = p.ink
+                                )
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = "/ ${String.format(Locale.US, "%,d", kcalTarget)} kcal",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = p.inkDim,
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            )
+                        }
+
+                    }
+
+                    KatoriBowlArc(
+                        protPct = pPct,
+                        carbPct = cPct,
+                        fatPct = fPct,
+                        hasData = macroCal > 0.0,
+                        fillFraction = bowlFill,
+                        goalReached = goalReached,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    )
+                }
+
+                Spacer(Modifier.height(22.dp))
+
+                MacroHairlineStrip(animProt.toDouble(), pPct, animCarb.toDouble(), cPct, animFat.toDouble(), fPct)
+
+                Spacer(Modifier.height(24.dp))
+                HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+
+                // 2. UNIFIED-CANVAS MICRONUTRIENTS + EXPANDABLE "CLOSE YOUR GAPS" (ZERO CARD BOXES)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Micronutrients 12/24 (50%) -> Tap opens Full Breakdown
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                focusManager.clearFocus()
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.openSubRoute(SubRoute.THALI_DETAIL)
+                            }
+                            .padding(vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Micronutrients",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.5.sp,
+                                    color = p.inkSub
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "$animMicroPct%",
+                                    style = TextStyle(
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp,
+                                        fontFeatureSettings = "tnum",
+                                        color = if (microPct >= 95) p.good else p.ink
+                                    )
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "$animMicroCount/$totalMicros at 100%",
+                                    style = TextStyle(
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.5.sp,
+                                        fontFeatureSettings = "tnum",
+                                        color = p.inkDim
+                                    )
+                                )
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Breakdown",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = p.acc
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = "Full day nutrition",
+                                    tint = p.acc,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(p.track)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animMicroBar)
+                                    .height(3.5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (microPct >= 100) p.good else p.acc)
+                            )
+                        }
+                    }
+
+                    // Directly linked Expandable "Close Your Gaps" Drawer on unified canvas
+                    if (ui.topDeficits.isNotEmpty()) {
+                        HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                        val chevronRot: Float by animateFloatAsState(
+                            targetValue = if (ui.gapsExpanded) 180f else 0f,
+                            animationSpec = tween(200),
+                            label = "gapsChev"
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    vm.toggleGapsExpanded()
+                                }
+                                .padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val topLabel = ui.topDeficits.take(3).joinToString(", ") { (code, _) ->
+                                IfctMath.commonNutrientName(code, ui.db?.nutrientsByCode?.get(code)?.name ?: code).substringBefore(" (")
+                            }
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = "Close Your Gaps",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = p.ink
+                                )
+                                if (!ui.gapsExpanded) {
+                                    Text(
+                                        text = "Low: $topLabel",
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontSize = 12.5.sp,
+                                        color = p.inkDim,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = "Toggle gap suggestions",
+                                tint = p.inkSub,
+                                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevronRot }
+                            )
+                        }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = ui.gapsExpanded,
+                            enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
+                            exit = fadeOut(tween(130)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+                        ) {
+                            CloseYourGapsInlineContent(
+                                ui = ui,
+                                onDietChange = { vm.setGapDiet(it) },
+                                onBudgetChange = { vm.setGapCalBudget(it) },
+                                onTapDeficit = { nutCode ->
+                                    focusManager.clearFocus()
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.openLeaderboardForNutrient(nutCode, ui.gapDiet)
+                                },
+                                onAddFood = { sug ->
+                                    focusManager.clearFocus()
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    vm.addToThali(sug.food.code, sug.servingGrams)
+                                },
+                                onInspectFood = { sug ->
+                                    focusManager.clearFocus()
+                                    vm.openFoodInExplore(sug.food.code, sug.servingGrams)
+                                }
+                            )
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+
+        // 3. LOGGED FOODS LEDGER HEADER
+        item(key = "planned_header") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "LOGGED FOODS",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 1.2.sp,
+                            color = p.inkDim
+                        )
+                        Text(
+                            text = "${ui.thali.size}",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = p.inkDim
+                        )
+                    }
+                    if (ui.thali.isNotEmpty()) {
+                        KatoriChip(
+                            active = true,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setSearchExpanded(true)
+                            },
+                            modifier = Modifier.height(30.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = "Add",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp,
+                                    color = p.accInk
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.75.dp, color = p.sep)
+            }
+        }
+
+        // EDGE-TO-EDGE HAIRLINE LEDGER ROWS (Checkmark ○ -> ✓ + Long-Press Reorder + Swipe-to-Delete)
+        if (ui.thali.isEmpty()) {
+            item(key = "empty_thali") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "No foods for ${ui.selectedDateLabel}",
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = p.ink
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Start fresh or repeat your most recent logged day.",
+                        fontFamily = KatoriFonts.Manrope,
+                        fontSize = 13.5.sp,
+                        color = p.inkDim
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KatoriChip(
+                            active = true,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setSearchExpanded(true)
+                            },
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Text("+ Add Food", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.accInk, modifier = Modifier.padding(horizontal = 14.dp))
+                        }
+                        KatoriChip(
+                            backgroundColor = p.tonal1,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.copyPreviousDayToCurrent()
+                            },
+                            modifier = Modifier.height(36.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                        ) {
+                            Text("Copy Previous Day", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 14.dp))
+                        }
+                    }
+                }
+            }
+        } else {
+            itemsIndexed(ui.thali, key = { _, entry -> "thali_${ui.selectedDateIso}_${entry.code}" }) { index, entry ->
+                val food = ui.foodsByCode[entry.code]
+                if (food != null) {
+                    val isDragging = draggingCode == entry.code
+                    var isDismissed by remember(entry.code) { mutableStateOf(false) }
+
+                    LaunchedEffect(isDismissed) {
+                        if (isDismissed) {
+                            delay(175)
+                            vm.removeFromThali(food.code)
+                        }
+                    }
+
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        positionalThreshold = { totalDistance -> totalDistance * 0.35f },
+                        confirmValueChange = { value ->
+                            if (value == SwipeToDismissBoxValue.EndToStart && !isDismissed) {
+                                focusManager.clearFocus()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                isDismissed = true
+                                true
+                            } else false
+                        }
+                    )
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !isDismissed,
+                        exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(140)),
+                        modifier = Modifier
+                            .zIndex(if (isDragging) 5f else 0f)
+                            .animateItem(
+                                fadeInSpec = tween(260, easing = FastOutSlowInEasing),
+                                placementSpec = spring<IntOffset>(dampingRatio = 0.82f, stiffness = 360f),
+                                fadeOutSpec = tween(160)
+                            )
+                    ) {
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        enableDismissFromStartToEnd = false,
+                        enableDismissFromEndToStart = !isDragging,
+                        backgroundContent = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(p.danger.copy(alpha = 0.16f))
+                                    .padding(horizontal = 24.dp),
+                                contentAlignment = Alignment.CenterEnd
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Remove",
+                                    tint = p.danger,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                        }
+                    ) {
+                        ThaliLedgerRow(
+                            entry = entry,
+                            food = food,
+                            showDivider = index < ui.thali.lastIndex,
+                            isDragging = isDragging,
+                            dragTranslationY = if (isDragging) dragOffsetY else 0f,
+                            onDragStart = {
+                                focusManager.clearFocus()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                draggingCode = entry.code
+                                draggingIndex = index
+                                dragOffsetY = 0f
+                            },
+                            onDragDelta = { deltaY ->
+                                if (draggingCode == entry.code) {
+                                    dragOffsetY += deltaY
+                                    val target = (draggingIndex + (dragOffsetY / rowHeightPx).roundToInt())
+                                        .coerceIn(0, ui.thali.lastIndex)
+                                    if (target != draggingIndex) {
+                                        vm.moveThaliItem(draggingIndex, target)
+                                        dragOffsetY -= (target - draggingIndex) * rowHeightPx
+                                        draggingIndex = target
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            },
+                            onDragEnd = {
+                                draggingCode = null
+                                draggingIndex = -1
+                                dragOffsetY = 0f
+                            },
+                            onToggleEaten = {
+                                focusManager.clearFocus()
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.toggleThaliItemEaten(food.code)
+                            },
+                            onOpenExplore = {
+                                focusManager.clearFocus()
+                                vm.openFoodInExplore(food.code, entry.grams)
+                            },
+                            onDirectGramsChange = { newG -> vm.setThaliItemGrams(food.code, newG) }
+                        )
+                    }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Sleek minimal inline editable quantity pill for Home. */
+@Composable
+fun CompactQuantityPill(
+    grams: Int,
+    isTablet: Boolean = false,
+    onDirectChange: (Int) -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    var text by remember { mutableStateOf(grams.toString()) }
+
+    LaunchedEffect(grams) {
+        if (text.toIntOrNull() != grams) text = grams.toString()
+    }
+
+    if (isTablet) {
+        val tabLabel = when {
+            grams == 50 -> "½ tab"
+            grams == 100 -> "1 tab"
+            grams % 100 == 0 -> "${grams / 100} tabs"
+            else -> "${String.format(Locale.US, "%.1f", grams / 100.0)} tabs"
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(p.tonal1)
+                .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                .clickable {
+                    focusManager.clearFocus()
+                    val next = when (grams) { 50 -> 100; 100 -> 200; else -> 50 }
+                    onDirectChange(next)
+                }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = tabLabel,
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp,
+                color = p.ink
+            )
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(p.tonal1)
+                .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { focusRequester.requestFocus() }
+                .padding(horizontal = 11.dp, vertical = 7.dp)
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = { raw ->
+                    val filtered = raw.filter { it.isDigit() }.take(4)
+                    text = filtered
+                    val parsed = filtered.toIntOrNull()
+                    if (parsed != null && parsed > 0) onDirectChange(parsed)
+                },
+                singleLine = true,
+                cursorBrush = SolidColor(p.acc),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if (text.toIntOrNull() == null || (text.toIntOrNull() ?: 0) <= 0) {
+                            text = grams.toString()
+                        }
+                        focusManager.clearFocus()
+                    }
+                ),
+                textStyle = TextStyle(
+                    fontFamily = KatoriFonts.Manrope,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.sp,
+                    color = p.ink,
+                    textAlign = TextAlign.End
+                ),
+                modifier = Modifier
+                    .focusRequester(focusRequester)
+                    .width((text.length.coerceAtLeast(1) * 9 + 6).dp.coerceIn(20.dp, 46.dp))
+            )
+            Text(
+                text = "g",
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.5.sp,
+                color = p.inkDim,
+                modifier = Modifier.padding(start = 2.dp)
+            )
+        }
+    }
+}
+
+/** Shared Precision Centered Inline Quantity Stepper (used in Explore). */
+@Composable
+fun InlineQuantityStepper(
+    grams: Int,
+    isTablet: Boolean = false,
+    onStep: (Int) -> Unit,
+    onDirectChange: (Int) -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    var text by remember { mutableStateOf(grams.toString()) }
+
+    LaunchedEffect(grams) {
+        if (text.toIntOrNull() != grams) text = grams.toString()
+    }
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(p.tonal1)
+            .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+            .padding(horizontal = 3.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable {
+                    focusManager.clearFocus()
+                    onStep(-10)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Rounded.Remove, "Decrease", tint = p.inkSub, modifier = Modifier.size(15.dp))
+        }
+
+        if (isTablet) {
+            val tabLabel = when {
+                grams == 50 -> "½ tab"
+                grams == 100 -> "1 tab"
+                grams % 100 == 0 -> "${grams / 100} tabs"
+                else -> "${String.format(Locale.US, "%.1f", grams / 100.0)} tabs"
+            }
+            Text(
+                text = tabLabel,
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp,
+                color = p.ink,
+                modifier = Modifier.widthIn(min = 52.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+                textAlign = TextAlign.Center
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+                modifier = Modifier
+                    .widthIn(min = 48.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { focusRequester.requestFocus() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+            ) {
+                BasicTextField(
+                    value = text,
+                    onValueChange = { raw ->
+                        val filtered = raw.filter { it.isDigit() }.take(4)
+                        text = filtered
+                        val parsed = filtered.toIntOrNull()
+                        if (parsed != null && parsed > 0) onDirectChange(parsed)
+                    },
+                    singleLine = true,
+                    cursorBrush = SolidColor(p.acc),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (text.toIntOrNull() == null || (text.toIntOrNull() ?: 0) <= 0) {
+                                text = grams.toString()
+                            }
+                            focusManager.clearFocus()
+                        }
+                    ),
+                    textStyle = TextStyle(
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp,
+                        color = p.ink,
+                        textAlign = TextAlign.Center
+                    ),
+                    modifier = Modifier
+                        .focusRequester(focusRequester)
+                        .width((text.length.coerceAtLeast(1) * 9 + 10).dp.coerceIn(22.dp, 48.dp))
+                )
+                Text(
+                    text = "g",
+                    fontFamily = KatoriFonts.Manrope,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    color = p.inkDim,
+                    modifier = Modifier.padding(start = 2.dp)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable {
+                    focusManager.clearFocus()
+                    onStep(10)
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Rounded.Add, "Increase", tint = p.inkSub, modifier = Modifier.size(15.dp))
+        }
+    }
+}
+
+@Composable
+fun MacroHairlineStrip(
+    protG: Double, pPct: Int,
+    carbG: Double, cPct: Int,
+    fatG: Double, fPct: Int
+) {
+    val p = LocalKatoriPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MacroColumn("PROTEIN", protG, pPct, p.mProt, Modifier.weight(1f))
+        Box(Modifier.width(0.75.dp).height(34.dp).background(p.sep))
+        MacroColumn("CARBS", carbG, cPct, p.mCarb, Modifier.weight(1f).padding(start = 12.dp))
+        Box(Modifier.width(0.75.dp).height(34.dp).background(p.sep))
+        MacroColumn("FAT", fatG, fPct, p.mFat, Modifier.weight(1f).padding(start = 12.dp))
+    }
+}
+
+@Composable
+private fun MacroColumn(label: String, grams: Double, pct: Int, dotColor: Color, modifier: Modifier) {
+    val p = LocalKatoriPalette.current
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.7.sp,
+                color = p.inkDim
+            )
+        }
+        Spacer(Modifier.height(3.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "${String.format(Locale.US, "%.1f", grams)}g",
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 16.sp,
+                color = p.ink
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = "$pct%",
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.5.sp,
+                color = p.inkSub,
+                modifier = Modifier.padding(bottom = 1.dp)
+            )
+        }
+    }
+}
+
+/** Clean Ledger Food Row: Eaten/Planned Checkmark Circle (○ -> ✓) + Long-Press Reorder (No drag handle clutter!). */
+@Composable
+private fun ThaliLedgerRow(
+    entry: ThaliEntry,
+    food: FoodItem,
+    showDivider: Boolean,
+    isDragging: Boolean,
+    dragTranslationY: Float,
+    onDragStart: () -> Unit,
+    onDragDelta: (Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onToggleEaten: () -> Unit,
+    onOpenExplore: () -> Unit,
+    onDirectGramsChange: (Int) -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    val kcal = (IfctMath.scaledValue(food, "enerc", entry.grams) / 4.184).roundToInt()
+    val prot = IfctMath.scaledValue(food, "protcnt", entry.grams)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                translationY = dragTranslationY
+                scaleX = if (isDragging) 1.015f else 1f
+                scaleY = if (isDragging) 1.015f else 1f
+                shadowElevation = if (isDragging) 14f else 0f
+            }
+            .background(if (isDragging) p.tonal1 else p.bg)
+            .pointerInput(entry.code) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { onDragStart() },
+                    onDragEnd = { onDragEnd() },
+                    onDragCancel = { onDragEnd() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        onDragDelta(dragAmount.y)
+                    }
+                )
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onOpenExplore)
+                    .padding(end = 12.dp)
+            ) {
+                Text(
+                    text = food.name,
+                    fontFamily = KatoriFonts.Manrope,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = p.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                FoodMetaText(
+                    items = listOf("$kcal kcal", "${String.format(Locale.US, "%.1f", prot)}g P")
+                )
+            }
+
+            CompactQuantityPill(
+                grams = entry.grams,
+                isTablet = IfctMath.isTabletSupplement(food),
+                onDirectChange = onDirectGramsChange
+            )
+        }
+        if (showDivider) {
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = p.sep)
+        }
+    }
+}
+
+/** Elevated Expandable "Close Your Gaps" Panel directly attached under the Micronutrients bar. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CloseYourGapsInlineContent(
+    ui: KatoriUiState,
+    onDietChange: (String) -> Unit,
+    onBudgetChange: (Int) -> Unit,
+    onTapDeficit: (String) -> Unit,
+    onAddFood: (GapSuggestion) -> Unit,
+    onInspectFood: (GapSuggestion) -> Unit
+) {
+    val p = LocalKatoriPalette.current
+    val db = ui.db
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Filter strip + Dynamic FlowRow deficit chips (zero clipping or truncation)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "LOWEST TODAY",
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                letterSpacing = 0.9.sp,
+                color = p.inkDim
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val nextDiet = when (ui.gapDiet) { "veg" -> "egg"; "egg" -> "all"; else -> "veg" }
+                val dietLabel = when (ui.gapDiet) { "veg" -> "Veg"; "egg" -> "Egg"; else -> "All" }
+                KatoriChip(backgroundColor = p.tonal1, onClick = { onDietChange(nextDiet) }, modifier = Modifier.height(26.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))) {
+                    Text(dietLabel, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 9.dp))
+                }
+                val nextBudget = when (ui.gapCalBudget) { 150 -> 250; 250 -> 400; 400 -> 9999; else -> 150 }
+                val budgetLabel = if (ui.gapCalBudget >= 9000) "Any kcal" else "≤${ui.gapCalBudget} kcal"
+                KatoriChip(backgroundColor = p.tonal1, onClick = { onBudgetChange(nextBudget) }, modifier = Modifier.height(26.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))) {
+                    Text(budgetLabel, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 9.dp))
+                }
+            }
+        }
+
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(ui.topDeficits, key = { it.first }) { (code, pct) ->
+                val shortName = IfctMath.compactGapNutrientName(code, db?.nutrientsByCode?.get(code)?.name ?: code)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(p.tonal1)
+                        .border(0.75.dp, p.hairline, RoundedCornerShape(8.dp))
+                        .clickable { onTapDeficit(code) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = "$shortName $pct%",
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                        color = p.inkSub,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        if (ui.gapSuggestions.isEmpty()) {
+            Text(
+                text = "Try raising the calorie budget or switching diet filter.",
+                fontFamily = KatoriFonts.Manrope,
+                fontSize = 13.5.sp,
+                color = p.inkDim
+            )
+        } else {
+            HorizontalDivider(thickness = 0.6.dp, color = p.sep)
+            val quickAddBg = if (p.isDark) Color(0xFF242220) else p.tonal2
+            ui.gapSuggestions.forEachIndexed { idx, sug ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onInspectFood(sug) }
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = sug.food.name,
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = p.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = "${sug.servingGrams}g  ${sug.kcal} kcal",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.5.sp,
+                                color = p.inkDim,
+                                maxLines = 1
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            sug.fills.forEachIndexed { fIdx, fill ->
+                                val suffix = if (fIdx < sug.fills.lastIndex) "," else ""
+                                Text(
+                                    text = "+${fill.closedPct}% ${fill.name}$suffix",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.5.sp,
+                                    color = p.good,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                    KatoriChip(
+                        backgroundColor = quickAddBg,
+                        onClick = { onAddFood(sug) },
+                        modifier = Modifier
+                            .height(28.dp)
+                            .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                    ) {
+                        Text(
+                            text = "+ Add",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = p.acc,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        )
+                    }
+                }
+                if (idx < ui.gapSuggestions.lastIndex) {
+                    HorizontalDivider(thickness = 0.6.dp, color = p.sep)
+                }
+            }
+        }
+    }
+}

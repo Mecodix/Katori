@@ -1,0 +1,36 @@
+name: Update Offline USDA Dataset
+
+on:
+  schedule:
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-usda:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Rebuild USDA Foundation + SR Legacy asset
+        run: python3 katori-android/scripts/build_usda_asset.py
+
+      - name: Commit updated USDA dataset if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add katori-android/app/src/main/assets/usda_foods.json katori-android/app/src/main/assets/usda_version.json
+          if git diff --staged --quiet; then
+            echo "USDA dataset already up to date."
+          else
+            git commit -m "chore: update offline USDA Foundation Foods dataset"
+            git push
+          fi

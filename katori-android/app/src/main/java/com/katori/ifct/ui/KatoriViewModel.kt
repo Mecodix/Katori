@@ -1,0 +1,1435 @@
+package com.katori.ifct.ui
+
+import android.app.Application
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.katori.ifct.data.IfctRepository
+import com.katori.ifct.data.DsldHit
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.Scope
+import com.katori.ifct.data.GoogleDriveBackupService
+import com.katori.ifct.data.OnlineFoodSearchService
+import java.time.LocalTime
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import com.katori.ifct.model.BioNudge
+import com.katori.ifct.model.CookingMethod
+import com.katori.ifct.model.RecipeRetentionEngine
+import com.katori.ifct.model.FoodItem
+import com.katori.ifct.model.GapSuggestion
+import com.katori.ifct.model.IfctConstants
+import com.katori.ifct.model.IfctDatabase
+import com.katori.ifct.model.IfctMath
+import com.katori.ifct.model.RatioCardData
+import com.katori.ifct.model.ThaliEntry
+import com.katori.ifct.model.UserBodyProfile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+enum class KatoriTab { THALI, EXPLORE, MORE }
+enum class SubRoute { NONE, THALI_DETAIL, LEADERBOARD, CUSTOM, PROFILE, TRENDS, RECIPES }
+enum class ExploreSubTab { OVERVIEW, ALL_NUTRIENTS }
+
+@Immutable
+data class DailyTrendPoint(
+    val dateIso: String,
+    val shortLabel: String,
+    val kcal: Int,
+    val proteinG: Double,
+    val carbsG: Double,
+    val fatG: Double,
+    val fiberG: Double,
+    val microsMet: Int,
+    val hasData: Boolean
+)
+
+@Immutable
+data class TrendsSummary(
+    val windowDays: Int = 7,
+    val daysLogged: Int = 0,
+    val avgKcal: Int = 0,
+    val avgProtG: Double = 0.0,
+    val avgCarbG: Double = 0.0,
+    val avgFatG: Double = 0.0,
+    val avgFiberG: Double = 0.0,
+    val avgMicrosMet: Int = 0,
+    val points: List<DailyTrendPoint> = emptyList(),
+    val chronicShortfalls: List<Triple<String, String, Int>> = emptyList()
+)
+
+@Immutable
+data class KatoriUiState(
+    val isLoading: Boolean = true,
+    val db: IfctDatabase? = null,
+    val allFoods: List<FoodItem> = emptyList(),
+    val indbRecipes: List<FoodItem> = emptyList(),
+    val usdaFoods: List<FoodItem> = emptyList(),
+    val usdaVersion: String = "2026-10-29",
+    val rulesVersion: String = "2025.1",
+    val isSyncingRules: Boolean = false,
+    val githubRepo: String = "ayush/Katori",
+    val isSyncingUsda: Boolean = false,
+    val foodsByCode: Map<String, FoodItem> = emptyMap(),
+    val customFoods: List<FoodItem> = emptyList(),
+
+    // Navigation
+    val activeTab: KatoriTab = KatoriTab.THALI,
+    val subRoute: SubRoute = SubRoute.NONE,
+    val exploreSubTab: ExploreSubTab = ExploreSubTab.OVERVIEW,
+
+    // Appearance (persisted)
+    val themeMode: String = "dimmed",
+    val spiceAccent: String = "saffron",
+    val showAppearanceSheet: Boolean = false,
+
+    // Search Dropdown (Offline IFCT + Live USDA + Live Packaged India)
+    val searchQuery: String = "",
+    val searchExpanded: Boolean = false,
+    val searchDietFilter: String = "all",
+    val searchSource: String = "all",
+    val cachedOnlineFoods: List<FoodItem> = emptyList(),
+    val onlineResults: List<FoodItem> = emptyList(),
+    val dsldResults: List<DsldHit> = emptyList(),
+    val loadingDsldId: String? = null,
+    val customEditSeed: FoodItem? = null,
+    val customEditingCode: String? = null,
+    val isSearchingOnline: Boolean = false,
+    val isLookingUpBarcode: Boolean = false,
+    val driveAutoBackupEnabled: Boolean = false,
+    val driveLastSynced: String? = null,
+    val isSyncingDrive: Boolean = false,
+    val onlineError: String? = null,
+
+
+    // Explore state
+    val selectedCode: String = "L003",
+    val grams: Int = 100,
+    val useKcal: Boolean = true,
+    val hideZeros: Boolean = true,
+    val expandRegional: Boolean = false,
+    val openChapters: Set<String> = setOf("proximates", "vitamins", "minerals"),
+    val openDetailChapters: Set<String> = setOf("proximates", "vitamins", "minerals"),
+
+    // Daily Thali (per-date)
+    val selectedDateIso: String = LocalDate.now().toString(),
+    val selectedDateLabel: String = "Today",
+    val gapsExpanded: Boolean = false,
+    val thali: List<ThaliEntry> = emptyList(),
+    val profileKey: String = "male_sed",
+    val bodyProfile: UserBodyProfile = UserBodyProfile(),
+
+    // Smart Gap-Closer filters
+    val gapDiet: String = "veg",
+    val gapCalBudget: Int = 250,
+
+    // Precomputed Thali aggregates
+    val thaliTotals: Map<String, Double> = emptyMap(),
+    val thaliNonZeroCount: Int = 0,
+    val thaliRatios: List<RatioCardData> = emptyList(),
+    val microsMetCount: Int = 0,
+    val microScorePct: Int = 0,
+    val topDeficits: List<Pair<String, Int>> = emptyList(),
+    val gapSuggestions: List<GapSuggestion> = emptyList(),
+    val bioNudges: List<BioNudge> = emptyList(),
+
+    // Leaderboard
+    val leaderNutrient: String = "protcnt",
+    val leaderBasis: String = "100g",
+    val leaderDiet: String = "all",
+
+    // Multi-Day Nutrition Trends
+    val trendsWindowDays: Int = 7,
+    val trendsSummary: TrendsSummary = TrendsSummary(),
+    val openRecipeEditorOnEnter: Boolean = false,
+    val openCustomEditorOnEnter: Boolean = false,
+
+    // Toast / Undo Feedback
+    val snackMessage: String? = null,
+    val snackHasUndo: Boolean = false
+)
+
+class KatoriViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = IfctRepository(app)
+    private val _ui = MutableStateFlow(KatoriUiState())
+    val ui: StateFlow<KatoriUiState> = _ui.asStateFlow()
+
+    private var lastRemoved: Triple<Int, ThaliEntry, String>? = null
+    private data class NavSnapshot(
+        val activeTab: KatoriTab,
+        val subRoute: SubRoute,
+        val selectedCode: String,
+        val grams: Int,
+        val exploreSubTab: ExploreSubTab,
+        val leaderNutrient: String,
+        val leaderDiet: String
+    )
+    private val navBackStack = ArrayDeque<NavSnapshot>()
+
+    private fun pushNavSnapshot(s: KatoriUiState) {
+        navBackStack.addLast(
+            NavSnapshot(
+                activeTab = s.activeTab,
+                subRoute = s.subRoute,
+                selectedCode = s.selectedCode,
+                grams = s.grams,
+                exploreSubTab = s.exploreSubTab,
+                leaderNutrient = s.leaderNutrient,
+                leaderDiet = s.leaderDiet
+            )
+        )
+        while (navBackStack.size > 24) navBackStack.removeFirst()
+    }
+    private var onlineSearchJob: Job? = null
+    private var autoDriveSyncJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val db = repo.loadDatabase()
+            val indbList = repo.loadIndbRecipes()
+            val rules = repo.loadNutritionRules()
+            IfctConstants.activeRules = rules
+            val (usdaVer, usdaList) = repo.loadUsdaFoods()
+            val ghRepo = repo.loadGithubRepo()
+            val custom = repo.loadCustomFoods()
+            val cachedOnline = repo.loadCachedOnlineFoods()
+            val todayIso = LocalDate.now().toString()
+            val thali = repo.loadThaliForDate(todayIso, isToday = true)
+            val profileKey = repo.loadProfileKey()
+            val bodyProfile = repo.loadBodyProfile()
+            IfctConstants.activeBodyProfile = bodyProfile
+            val themeMode = repo.loadThemeMode()
+            val spiceAccent = repo.loadSpiceAccent()
+            val driveAuto = repo.loadDriveAutoBackupEnabled()
+            val driveLast = repo.loadDriveLastSynced()
+
+            val mergedFoods = buildList {
+                addAll(custom)
+                addAll(cachedOnline)
+                addAll(db.foods)
+            }
+            val fullLookup = HashMap<String, FoodItem>(mergedFoods.size + usdaList.size + indbList.size)
+            usdaList.forEach { fullLookup[it.code] = it }
+            indbList.forEach { fullLookup[it.code] = it }
+            mergedFoods.forEach { fullLookup[it.code] = it }
+            val validThali = thali.filter { fullLookup.containsKey(it.code) }
+
+            val base = KatoriUiState(
+                isLoading = false,
+                db = db,
+                allFoods = mergedFoods,
+                indbRecipes = indbList,
+                usdaFoods = usdaList,
+                usdaVersion = usdaVer,
+                rulesVersion = rules.version,
+                githubRepo = ghRepo,
+                foodsByCode = fullLookup,
+                customFoods = custom,
+                cachedOnlineFoods = cachedOnline,
+                thali = validThali,
+                profileKey = profileKey,
+                bodyProfile = bodyProfile,
+                themeMode = themeMode,
+                spiceAccent = spiceAccent,
+                driveAutoBackupEnabled = driveAuto,
+                driveLastSynced = driveLast
+            )
+            val initial = recomputeThaliMetrics(base)
+            _ui.value = initial.copy(trendsSummary = buildTrendsSummary(initial, 7))
+
+            if (repo.shouldAutoCheckUsda()) {
+                repo.markUsdaCheckedNow()
+                val updatedRules = repo.syncNutritionRulesFromGitHub(ghRepo, rules.version)
+                if (updatedRules != null) {
+                    IfctConstants.activeRules = updatedRules
+                    _ui.update { s -> recomputeThaliMetrics(s.copy(rulesVersion = updatedRules.version)) }
+                }
+                val updated = repo.syncUsdaFromGitHub(ghRepo, usdaVer)
+                if (updated != null) {
+                    applyUpdatedUsda(updated.first, updated.second, showToast = false)
+                }
+            }
+        }
+    }
+
+    private fun recomputeThaliMetrics(state: KatoriUiState): KatoriUiState {
+        val db = state.db ?: return state
+        val totals = HashMap<String, Double>()
+        for (entry in state.thali) {
+            val food = state.foodsByCode[entry.code] ?: continue
+            val mult = entry.grams / 100.0
+            for ((k, v) in food.values) {
+                totals[k] = (totals[k] ?: 0.0) + v * mult
+            }
+            // Fallback energy for oils where raw enerc is missing
+            if ((food.values["enerc"] ?: 0.0) <= 0.0) {
+                val eff = IfctMath.effectiveEnergyKjPer100(food)
+                if (eff > 0.0) totals["enerc"] = (totals["enerc"] ?: 0.0) + eff * mult
+            }
+        }
+
+        var met = 0
+        var cappedSum = 0.0
+        for (c in IfctConstants.CORE_MICROS) {
+            val rda = IfctMath.getRdaInfo(c, totals[c] ?: 0.0, db.nutrientsByCode[c], state.profileKey, true)
+            val pctVal = rda?.pct ?: 0.0
+            if (pctVal.roundToInt() >= 100) met++
+            cappedSum += (pctVal / 100.0).coerceIn(0.0, 1.0)
+        }
+        val microScore = ((cappedSum / IfctConstants.CORE_MICROS.size.coerceAtLeast(1)) * 100.0).roundToInt().coerceIn(0, 100)
+
+        val nonZero = db.nutrients.count {
+            it.code !in IfctConstants.HIDDEN_AGGREGATE_CODES && (totals[it.code] ?: 0.0) > 0.0
+        }
+        val ratios = IfctMath.computeRatios(db.nutrientsByCode, state.profileKey, state.useKcal) { totals[it] ?: 0.0 }
+
+        val thaliCodes = state.thali.map { it.code }.toSet()
+        val (deficits, suggestions) = IfctMath.computeGapSuggestions(
+            allFoods = state.allFoods,
+            thaliCodes = thaliCodes,
+            totals = totals,
+            nutrientsByCode = db.nutrientsByCode,
+            profileKey = state.profileKey,
+            dietFilter = state.gapDiet,
+            calBudget = state.gapCalBudget
+        )
+        val nudges = IfctMath.computeBioNudges(totals, db.nutrientsByCode, state.profileKey, state.useKcal)
+
+        return state.copy(
+            thaliTotals = totals,
+            thaliNonZeroCount = nonZero,
+            thaliRatios = ratios,
+            microsMetCount = met,
+            microScorePct = microScore,
+            topDeficits = deficits,
+            gapSuggestions = suggestions,
+            bioNudges = nudges
+        )
+    }
+
+    // --- Navigation ---
+    fun selectTab(tab: KatoriTab) {
+        navBackStack.clear()
+        if (tab == KatoriTab.MORE) {
+            val summary = buildTrendsSummary(_ui.value, 7)
+            _ui.update { it.copy(activeTab = tab, subRoute = SubRoute.NONE, searchExpanded = false, trendsSummary = summary) }
+        } else {
+            _ui.update { it.copy(activeTab = tab, subRoute = SubRoute.NONE, searchExpanded = false) }
+        }
+    }
+
+    fun openNewRecipeDirectly() {
+        val cur = _ui.value
+        if (cur.subRoute != SubRoute.RECIPES) pushNavSnapshot(cur)
+        _ui.update { it.copy(subRoute = SubRoute.RECIPES, openRecipeEditorOnEnter = true, searchExpanded = false) }
+    }
+
+    fun openNewCustomFoodDirectly() {
+        val cur = _ui.value
+        if (cur.subRoute != SubRoute.CUSTOM) pushNavSnapshot(cur)
+        _ui.update { it.copy(subRoute = SubRoute.CUSTOM, customEditSeed = null, customEditingCode = null, openCustomEditorOnEnter = true, searchExpanded = false) }
+    }
+
+    fun consumeDirectEditorFlags() {
+        _ui.update { it.copy(openRecipeEditorOnEnter = false, openCustomEditorOnEnter = false) }
+    }
+
+    fun openSubRoute(route: SubRoute) {
+        val cur = _ui.value
+        if (cur.subRoute != route) pushNavSnapshot(cur)
+        if (route == SubRoute.TRENDS) {
+            val summary = buildTrendsSummary(cur, cur.trendsWindowDays)
+            _ui.update { it.copy(subRoute = route, searchExpanded = false, trendsSummary = summary) }
+        } else {
+            _ui.update { it.copy(subRoute = route, searchExpanded = false) }
+        }
+    }
+
+    fun setTrendsWindow(days: Int) {
+        val summary = buildTrendsSummary(_ui.value, days)
+        _ui.update { it.copy(trendsWindowDays = days, trendsSummary = summary) }
+    }
+
+    private fun buildTrendsSummary(s: KatoriUiState, windowDays: Int): TrendsSummary {
+        val db = s.db ?: return TrendsSummary(windowDays = windowDays)
+        val endDate = try { LocalDate.parse(s.selectedDateIso) } catch (_: Exception) { LocalDate.now() }
+        val history = repo.loadHistoryRange(endDate, windowDays)
+        val dayFmt = DateTimeFormatter.ofPattern("EEE", Locale.US)
+        val numFmt = DateTimeFormatter.ofPattern("d MMM", Locale.US)
+
+        val points = ArrayList<DailyTrendPoint>(history.size)
+        val sumNutrients = HashMap<String, Double>()
+        var loggedDays = 0
+        var sumKcal = 0.0
+        var sumProt = 0.0
+        var sumCarb = 0.0
+        var sumFat = 0.0
+        var sumFib = 0.0
+        var sumMicrosMet = 0
+
+        for ((date, entries) in history) {
+            val validEntries = entries.filter { s.foodsByCode.containsKey(it.code) }
+            val label = if (windowDays <= 7) date.format(dayFmt) else date.format(numFmt)
+            if (validEntries.isEmpty()) {
+                points.add(DailyTrendPoint(date.toString(), label, 0, 0.0, 0.0, 0.0, 0.0, 0, false))
+                continue
+            }
+            loggedDays++
+            val dayTotals = HashMap<String, Double>()
+            for (e in validEntries) {
+                val f = s.foodsByCode[e.code] ?: continue
+                val mult = e.grams / 100.0
+                for ((k, v) in f.values) {
+                    dayTotals[k] = (dayTotals[k] ?: 0.0) + v * mult
+                }
+                if ((f.values["enerc"] ?: 0.0) <= 0.0) {
+                    val eff = IfctMath.effectiveEnergyKjPer100(f)
+                    if (eff > 0.0) dayTotals["enerc"] = (dayTotals["enerc"] ?: 0.0) + eff * mult
+                }
+            }
+            val kcal = ((dayTotals["enerc"] ?: 0.0) / 4.184).roundToInt()
+            val prot = dayTotals["protcnt"] ?: 0.0
+            val carb = dayTotals["choavldf"] ?: 0.0
+            val fat = dayTotals["fatce"] ?: 0.0
+            val fib = dayTotals["fibtg"] ?: 0.0
+            var met = 0
+            for (c in IfctConstants.CORE_MICROS) {
+                val rda = IfctMath.getRdaInfo(c, dayTotals[c] ?: 0.0, db.nutrientsByCode[c], s.profileKey, true)
+                if ((rda?.pct ?: 0.0).roundToInt() >= 100) met++
+                sumNutrients[c] = (sumNutrients[c] ?: 0.0) + (dayTotals[c] ?: 0.0)
+            }
+            sumKcal += kcal
+            sumProt += prot
+            sumCarb += carb
+            sumFat += fat
+            sumFib += fib
+            sumMicrosMet += met
+            points.add(DailyTrendPoint(date.toString(), label, kcal, prot, carb, fat, fib, met, true))
+        }
+
+        if (loggedDays == 0) return TrendsSummary(windowDays = windowDays, points = points)
+
+        val shortfalls = ArrayList<Triple<String, String, Int>>()
+        for (c in IfctConstants.CORE_MICROS) {
+            if (c == "na") continue
+            val avgVal = (sumNutrients[c] ?: 0.0) / loggedDays.toDouble()
+            val rda = IfctMath.getRdaInfo(c, avgVal, db.nutrientsByCode[c], s.profileKey, true)
+            val pct = (rda?.pct ?: 0.0).roundToInt()
+            if (pct < 85) {
+                val name = IfctMath.commonNutrientName(c, db.nutrientsByCode[c]?.name ?: c).substringBefore(" (")
+                shortfalls.add(Triple(c, name, pct))
+            }
+        }
+        val unassayed = setOf("biot", "mo", "cr")
+        shortfalls.sortWith(compareBy<Triple<String, String, Int>> { if (it.first in unassayed) 1 else 0 }.thenBy { it.third })
+
+        return TrendsSummary(
+            windowDays = windowDays,
+            daysLogged = loggedDays,
+            avgKcal = (sumKcal / loggedDays).roundToInt(),
+            avgProtG = sumProt / loggedDays,
+            avgCarbG = sumCarb / loggedDays,
+            avgFatG = sumFat / loggedDays,
+            avgFiberG = sumFib / loggedDays,
+            avgMicrosMet = (sumMicrosMet.toDouble() / loggedDays).roundToInt(),
+            points = points,
+            chronicShortfalls = shortfalls.take(6)
+        )
+    }
+
+    /** 1-tap Copy Previous Day (finds yesterday or most recent logged day within 7 days). */
+    fun copyPreviousDayToCurrent() {
+        val cur = _ui.value
+        val curDate = try { LocalDate.parse(cur.selectedDateIso) } catch (_: Exception) { LocalDate.now() }
+        val prev = repo.findMostRecentLoggedDay(curDate)
+        if (prev == null) {
+            _ui.update { it.copy(snackMessage = "No recent day found to copy", snackHasUndo = false) }
+            return
+        }
+        val (prevDate, prevEntries) = prev
+        val valid = prevEntries
+            .filter { cur.foodsByCode.containsKey(it.code) }
+            .map { it.copy(eaten = false) }
+        if (valid.isEmpty()) {
+            _ui.update { it.copy(snackMessage = "No recent foods found to copy", snackHasUndo = false) }
+            return
+        }
+        val prevLabel = formatDateLabel(prevDate)
+        repo.saveThaliForDate(cur.selectedDateIso, valid)
+        _ui.update { s ->
+            recomputeThaliMetrics(
+                s.copy(
+                    thali = valid,
+                    snackMessage = "Copied ${valid.size} foods from $prevLabel",
+                    snackHasUndo = false
+                )
+            )
+        }
+    }
+
+    /** Saves a multi-ingredient Recipe using the FAO/INFOODS Mixed Method (USDA Release 6 %TR + Cooked Weight Yield). */
+    fun saveMultiIngredientRecipe(
+        name: String,
+        servings: Int,
+        ingredients: List<Pair<FoodItem, Int>>,
+        cookingMethod: CookingMethod = CookingMethod.CURRY_PRESSURE,
+        measuredCookedGrams: Int? = null,
+        addToLogNow: Boolean = true
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty() || ingredients.isEmpty()) return
+        val safeServings = servings.coerceIn(1, 20)
+        val calc = RecipeRetentionEngine.computeMixedMethodRecipe(
+            ingredients = ingredients,
+            servings = safeServings,
+            method = cookingMethod,
+            measuredCookedGrams = measuredCookedGrams
+        )
+        val perServingGrams = calc.perServingGrams
+
+        val tagsLower = ingredients.map { it.first.tags.lowercase(Locale.US) }
+        val recipeDiet = when {
+            tagsLower.any { "nonveg" in it || "meat" in it || "poultry" in it } -> "nonveg"
+            tagsLower.any { "fish" in it || "seafood" in it } -> "fishetarian"
+            tagsLower.any { "egg" in it } -> "eggetarian"
+            else -> "vegetarian veg"
+        }
+
+        val ingSummary = ingredients.take(4).joinToString(", ") { "${it.first.name.substringBefore(",")} ${it.second}g" }
+        val item = FoodItem(
+            code = "REC_${System.currentTimeMillis()}",
+            name = cleanName,
+            scientificName = "${cookingMethod.label}, ${calc.cookedWeightGrams}g cooked, $safeServings serv",
+            localNames = ingSummary,
+            groupName = "My Recipe",
+            regions = 1,
+            tags = recipeDiet,
+            values = calc.valuesPer100Cooked,
+            errors = emptyMap(),
+            defaultGrams = perServingGrams
+        )
+
+        _ui.update { s ->
+            val nextCustom = listOf(item) + s.customFoods
+            repo.saveCustomFoods(nextCustom); scheduleAutoDriveSync()
+            val merged = buildList {
+                addAll(nextCustom)
+                addAll(s.cachedOnlineFoods)
+                s.db?.foods?.let { addAll(it) }
+            }
+            val fullLookup = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code }
+            val nextThali = if (addToLogNow) s.thali + ThaliEntry(item.code, perServingGrams) else s.thali
+            if (addToLogNow) repo.saveThaliForDate(s.selectedDateIso, nextThali)
+            recomputeThaliMetrics(
+                s.copy(
+                    customFoods = nextCustom,
+                    allFoods = merged,
+                    foodsByCode = fullLookup,
+                    thali = nextThali,
+                    snackMessage = if (addToLogNow) "Saved & logged $cleanName" else "Saved $cleanName",
+                    snackHasUndo = false
+                )
+            )
+        }
+    }
+
+    fun navigateBack(): Boolean {
+        val cur = _ui.value
+        if (cur.searchExpanded) {
+            _ui.update { it.copy(searchExpanded = false) }
+            return true
+        }
+        if (cur.showAppearanceSheet) {
+            _ui.update { it.copy(showAppearanceSheet = false) }
+            return true
+        }
+        if (navBackStack.isNotEmpty()) {
+            val prev = navBackStack.removeLast()
+            if (prev.subRoute != SubRoute.NONE) {
+                // Returning to a Layer 1 sub-route (e.g. Top Foods, Full Day Nutrition, Trends):
+                // keep current Layer 0 intact while Layer 1 slides back in for zero flash.
+                _ui.update {
+                    it.copy(
+                        subRoute = prev.subRoute,
+                        leaderNutrient = prev.leaderNutrient,
+                        leaderDiet = prev.leaderDiet
+                    )
+                }
+            } else {
+                // Returning to Layer 0 (Log, More, or Explore with the exact original food/grams/tab).
+                _ui.update {
+                    it.copy(
+                        activeTab = prev.activeTab,
+                        subRoute = SubRoute.NONE,
+                        selectedCode = if (prev.activeTab == KatoriTab.EXPLORE) prev.selectedCode else it.selectedCode,
+                        grams = if (prev.activeTab == KatoriTab.EXPLORE) prev.grams else it.grams,
+                        exploreSubTab = if (prev.activeTab == KatoriTab.EXPLORE) prev.exploreSubTab else it.exploreSubTab,
+                        leaderNutrient = prev.leaderNutrient,
+                        leaderDiet = prev.leaderDiet
+                    )
+                }
+            }
+            return true
+        }
+        if (cur.subRoute != SubRoute.NONE) {
+            _ui.update { it.copy(subRoute = SubRoute.NONE) }
+            return true
+        }
+        if (cur.activeTab != KatoriTab.THALI) {
+            _ui.update { it.copy(activeTab = KatoriTab.THALI) }
+            return true
+        }
+        return false
+    }
+
+    // --- Search (Offline + Live On-The-Fly USDA & Open Food Facts India) ---
+    fun setSearchQuery(q: String) {
+        _ui.update { it.copy(searchQuery = q, searchExpanded = true) }
+        triggerOnlineSearchIfNeeded()
+    }
+
+    private fun applyUpdatedUsda(newVer: String, newList: List<FoodItem>, showToast: Boolean) {
+        _ui.update { s ->
+            val fullLookup = HashMap<String, FoodItem>(s.allFoods.size + newList.size + s.indbRecipes.size)
+            newList.forEach { fullLookup[it.code] = it }
+            s.indbRecipes.forEach { fullLookup[it.code] = it }
+            s.allFoods.forEach { fullLookup[it.code] = it }
+            s.copy(
+                usdaVersion = newVer,
+                usdaFoods = newList,
+                foodsByCode = fullLookup,
+                isSyncingUsda = false,
+                snackMessage = if (showToast) "USDA updated to $newVer (${newList.size} foods)" else s.snackMessage
+            )
+        }
+    }
+
+    fun setGithubRepo(repoSlug: String) {
+        repo.saveGithubRepo(repoSlug)
+        _ui.update { it.copy(githubRepo = repoSlug.trim()) }
+    }
+
+    fun checkUsdaUpdateNow() {
+        val cur = _ui.value
+        if (cur.isSyncingUsda) return
+        _ui.update { it.copy(isSyncingUsda = true) }
+        viewModelScope.launch {
+            val updated = repo.syncUsdaFromGitHub(cur.githubRepo, cur.usdaVersion)
+            if (updated != null) {
+                applyUpdatedUsda(updated.first, updated.second, showToast = true)
+            } else {
+                _ui.update { it.copy(isSyncingUsda = false, snackMessage = "USDA ${cur.usdaVersion} is up to date") }
+            }
+        }
+    }
+
+    fun checkRulesUpdateNow() {
+        val cur = _ui.value
+        if (cur.isSyncingRules) return
+        _ui.update { it.copy(isSyncingRules = true) }
+        viewModelScope.launch {
+            val updated = repo.syncNutritionRulesFromGitHub(cur.githubRepo, cur.rulesVersion)
+            if (updated != null) {
+                IfctConstants.activeRules = updated
+                _ui.update { s ->
+                    recomputeThaliMetrics(
+                        s.copy(
+                            rulesVersion = updated.version,
+                            isSyncingRules = false,
+                            snackMessage = "Guidelines updated to v${updated.version}"
+                        )
+                    )
+                }
+            } else {
+                _ui.update { it.copy(isSyncingRules = false, snackMessage = "Guidelines v${cur.rulesVersion} are up to date") }
+            }
+        }
+    }
+
+    fun setSearchSource(source: String) {
+        _ui.update { it.copy(searchSource = source, onlineError = null, onlineResults = emptyList(), dsldResults = emptyList()) }
+        triggerOnlineSearchIfNeeded(immediate = true)
+    }
+
+    fun retryOnlineSearch() {
+        triggerOnlineSearchIfNeeded(immediate = true)
+    }
+
+    private fun triggerOnlineSearchIfNeeded(immediate: Boolean = false) {
+        onlineSearchJob?.cancel()
+        val cur = _ui.value
+        val src = cur.searchSource
+        if (src != "all" && src != "packaged" && src != "supplements") {
+            _ui.update { it.copy(isSearchingOnline = false, onlineError = null) }
+            return
+        }
+        val q = cur.searchQuery.trim()
+        val minLen = if (src == "all") 3 else 2
+        if (q.length < minLen) {
+            _ui.update { it.copy(isSearchingOnline = false, onlineResults = emptyList(), dsldResults = emptyList(), onlineError = null) }
+            return
+        }
+        onlineSearchJob = viewModelScope.launch {
+            if (!immediate) delay(if (src == "all") 400L else 450L)
+            _ui.update { it.copy(isSearchingOnline = true, onlineError = null) }
+            try {
+                when (src) {
+                    "all" -> {
+                        coroutineScope {
+                            val offDef = async { runCatching { OnlineFoodSearchService.searchPackagedIndia(q) }.getOrDefault(emptyList()) }
+                            val dsldDef = async { runCatching { OnlineFoodSearchService.searchNihDsld(q) }.getOrDefault(emptyList()) }
+                            val offRes = offDef.await()
+                            val dsldRes = dsldDef.await()
+                            _ui.update { it.copy(isSearchingOnline = false, onlineResults = offRes, dsldResults = dsldRes, onlineError = null) }
+                        }
+                    }
+                    "supplements" -> {
+                        val res = OnlineFoodSearchService.searchNihDsld(q)
+                        _ui.update { it.copy(isSearchingOnline = false, dsldResults = res, onlineError = null) }
+                    }
+                    else -> {
+                        val res = OnlineFoodSearchService.searchPackagedIndia(q)
+                        _ui.update { it.copy(isSearchingOnline = false, onlineResults = res, onlineError = null) }
+                    }
+                }
+            } catch (e: Exception) {
+                if (src == "all") {
+                    _ui.update { it.copy(isSearchingOnline = false, onlineError = null) }
+                } else {
+                    val msg = e.message?.takeIf { it.isNotBlank() } ?: "Couldn't reach server. Check internet connection."
+                    _ui.update { it.copy(isSearchingOnline = false, onlineError = msg) }
+                }
+            }
+        }
+    }
+
+    fun openDsldInExplore(hit: DsldHit) {
+        _ui.update { it.copy(loadingDsldId = hit.id) }
+        viewModelScope.launch {
+            try {
+                val item = OnlineFoodSearchService.fetchNihDsldLabel(hit)
+                ensureOnlineFoodCached(item)
+                _ui.update { it.copy(loadingDsldId = null) }
+                openFoodInExplore(item.code)
+            } catch (e: Exception) {
+                _ui.update { it.copy(loadingDsldId = null, snackMessage = e.message ?: "Couldn't load supplement") }
+            }
+        }
+    }
+
+    fun addDsldToThali(hit: DsldHit) {
+        _ui.update { it.copy(loadingDsldId = hit.id) }
+        viewModelScope.launch {
+            try {
+                val item = OnlineFoodSearchService.fetchNihDsldLabel(hit)
+                ensureOnlineFoodCached(item)
+                _ui.update { it.copy(loadingDsldId = null) }
+                addToThali(item.code, 100)
+            } catch (e: Exception) {
+                _ui.update { it.copy(loadingDsldId = null, snackMessage = e.message ?: "Couldn't add supplement") }
+            }
+        }
+    }
+
+    private fun ensureOnlineFoodCached(food: FoodItem) {
+        _ui.update { s ->
+            if (s.foodsByCode.containsKey(food.code)) return@update s
+            val nextCached = (listOf(food) + s.cachedOnlineFoods).distinctBy { it.code }.take(120)
+            repo.saveCachedOnlineFoods(nextCached)
+            val merged = buildList {
+                addAll(s.customFoods)
+                addAll(nextCached)
+                s.db?.foods?.let { addAll(it) }
+            }
+            s.copy(
+                cachedOnlineFoods = nextCached,
+                allFoods = merged,
+                foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code }
+            )
+        }
+    }
+
+    fun openOnlineFoodInExplore(food: FoodItem) {
+        ensureOnlineFoodCached(food)
+        openFoodInExplore(food.code)
+    }
+
+    fun lookupBarcodeAndOpen(rawBarcode: String) {
+        val clean = rawBarcode.filter { it.isDigit() }
+        if (clean.length < 6) {
+            _ui.update { it.copy(snackMessage = "Invalid barcode", snackHasUndo = false) }
+            return
+        }
+        if (_ui.value.isLookingUpBarcode) return
+        _ui.update { it.copy(isLookingUpBarcode = true, searchExpanded = false) }
+        viewModelScope.launch {
+            try {
+                val found = OnlineFoodSearchService.lookupBarcode(clean)
+                if (found != null) {
+                    ensureOnlineFoodCached(found)
+                    _ui.update { it.copy(isLookingUpBarcode = false, snackMessage = "Found ${found.name}", snackHasUndo = false) }
+                    openFoodInExplore(found.code)
+                } else {
+                    _ui.update { it.copy(isLookingUpBarcode = false, snackMessage = "Barcode $clean not found in Open Food Facts", snackHasUndo = false) }
+                }
+            } catch (_: Exception) {
+                _ui.update { it.copy(isLookingUpBarcode = false, snackMessage = "Couldn't reach Open Food Facts", snackHasUndo = false) }
+            }
+        }
+    }
+
+    fun addOnlineFoodToThali(food: FoodItem, grams: Int) {
+        ensureOnlineFoodCached(food)
+        addToThali(food.code, grams)
+    }
+
+    fun setSearchExpanded(expanded: Boolean) {
+        _ui.update { it.copy(searchExpanded = expanded) }
+    }
+
+    fun setSearchDietFilter(diet: String) {
+        _ui.update { it.copy(searchDietFilter = diet) }
+    }
+
+    fun clearSearch() {
+        onlineSearchJob?.cancel()
+        _ui.update { it.copy(searchQuery = "", searchExpanded = false, onlineResults = emptyList(), isSearchingOnline = false, onlineError = null) }
+    }
+
+    // --- Appearance ---
+    fun toggleAppearanceSheet(show: Boolean) {
+        _ui.update { it.copy(showAppearanceSheet = show) }
+    }
+
+    fun setThemeMode(mode: String) {
+        repo.saveThemeMode(mode)
+        _ui.update { it.copy(themeMode = mode) }
+    }
+
+    fun setSpiceAccent(accent: String) {
+        repo.saveSpiceAccent(accent)
+        _ui.update { it.copy(spiceAccent = accent) }
+    }
+
+    // --- Explore (clears search query automatically when selecting a food) ---
+    fun openFoodInExplore(code: String, customGrams: Int? = null) {
+        val cur = _ui.value
+        val food = cur.foodsByCode[code] ?: return
+        if (cur.subRoute != SubRoute.NONE || cur.activeTab != KatoriTab.EXPLORE) {
+            pushNavSnapshot(cur)
+        } else {
+            navBackStack.clear()
+        }
+        val existingInThali = cur.thali.firstOrNull { it.code == code }
+        val g = customGrams ?: existingInThali?.grams ?: IfctMath.realisticServingGrams(food)
+        _ui.update {
+            it.copy(
+                selectedCode = code,
+                grams = g,
+                activeTab = KatoriTab.EXPLORE,
+                subRoute = SubRoute.NONE,
+                searchQuery = "",
+                searchExpanded = false,
+                expandRegional = false
+            )
+        }
+    }
+
+    fun setGrams(g: Int) {
+        _ui.update { it.copy(grams = g.coerceIn(1, 2000)) }
+    }
+
+    fun toggleKcal() {
+        _ui.update { it.copy(useKcal = !it.useKcal) }
+    }
+
+    fun setExploreSubTab(tab: ExploreSubTab) {
+        _ui.update { it.copy(exploreSubTab = tab) }
+    }
+
+    fun toggleHideZeros() {
+        _ui.update { it.copy(hideZeros = !it.hideZeros) }
+    }
+
+    fun toggleExpandRegional() {
+        _ui.update { it.copy(expandRegional = !it.expandRegional) }
+    }
+
+    fun toggleChapter(chapterId: String, isDetail: Boolean = false) {
+        _ui.update { s ->
+            if (isDetail) {
+                val next = if (chapterId in s.openDetailChapters) s.openDetailChapters - chapterId else s.openDetailChapters + chapterId
+                s.copy(openDetailChapters = next)
+            } else {
+                val next = if (chapterId in s.openChapters) s.openChapters - chapterId else s.openChapters + chapterId
+                s.copy(openChapters = next)
+            }
+        }
+    }
+
+
+    // --- Date Switcher (< Today >) & Eaten Checkmark ---
+    private fun formatDateLabel(date: LocalDate): String {
+        val today = LocalDate.now()
+        return when (date) {
+            today -> "Today"
+            today.minusDays(1) -> "Yesterday"
+            today.plusDays(1) -> "Tomorrow"
+            else -> date.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
+        }
+    }
+
+    fun stepDate(deltaDays: Long) {
+        val cur = LocalDate.parse(_ui.value.selectedDateIso)
+        val next = cur.plusDays(deltaDays)
+        val nextIso = next.toString()
+        val isToday = next == LocalDate.now()
+        val loaded = repo.loadThaliForDate(nextIso, isToday = isToday)
+            .filter { _ui.value.foodsByCode.containsKey(it.code) }
+        _ui.update { s ->
+            recomputeThaliMetrics(
+                s.copy(
+                    selectedDateIso = nextIso,
+                    selectedDateLabel = formatDateLabel(next),
+                    thali = loaded,
+                    snackMessage = null,
+                    snackHasUndo = false
+                )
+            )
+        }
+    }
+
+    fun jumpToToday() {
+        val today = LocalDate.now()
+        val todayIso = today.toString()
+        if (_ui.value.selectedDateIso == todayIso) return
+        val loaded = repo.loadThaliForDate(todayIso, isToday = true)
+            .filter { _ui.value.foodsByCode.containsKey(it.code) }
+        _ui.update { s ->
+            recomputeThaliMetrics(
+                s.copy(
+                    selectedDateIso = todayIso,
+                    selectedDateLabel = "Today",
+                    thali = loaded,
+                    snackMessage = null,
+                    snackHasUndo = false
+                )
+            )
+        }
+    }
+
+    fun toggleThaliItemEaten(code: String) {
+        _ui.update { s ->
+            val list = s.thali.map { if (it.code == code) it.copy(eaten = !it.eaten) else it }
+            repo.saveThaliForDate(s.selectedDateIso, list); scheduleAutoDriveSync()
+            s.copy(thali = list)
+        }
+    }
+
+    fun toggleGapsExpanded() {
+        _ui.update { it.copy(gapsExpanded = !it.gapsExpanded) }
+    }
+
+    // --- Thali CRUD + Reorder + Swipe Undo ---
+    fun addToThali(code: String, grams: Int) {
+        val food = _ui.value.foodsByCode[code] ?: return
+        val clamped = grams.coerceIn(1, 2000)
+        _ui.update { s ->
+            val list = s.thali.toMutableList()
+            val idx = list.indexOfFirst { it.code == code }
+            val msg: String
+            val qtyLabel = IfctMath.formatQuantity(food, clamped)
+            if (idx >= 0) {
+                list[idx] = list[idx].copy(grams = clamped)
+                msg = "Updated ${food.name}, $qtyLabel"
+            } else {
+                list.add(ThaliEntry(code, clamped))
+                msg = "Added ${food.name}, $qtyLabel"
+            }
+            repo.saveThaliForDate(_ui.value.selectedDateIso, list); scheduleAutoDriveSync()
+            recomputeThaliMetrics(s.copy(thali = list, snackMessage = msg, snackHasUndo = false))
+        }
+    }
+
+    fun setThaliItemGrams(code: String, newGrams: Int) {
+        val clamped = newGrams.coerceIn(1, 2000)
+        _ui.update { s ->
+            val cur = s.thali.firstOrNull { it.code == code }
+            if (cur?.grams == clamped) return@update s
+            val list = s.thali.map { if (it.code == code) it.copy(grams = clamped) else it }
+            repo.saveThaliForDate(_ui.value.selectedDateIso, list); scheduleAutoDriveSync()
+            recomputeThaliMetrics(s.copy(thali = list))
+        }
+    }
+
+    fun stepThaliItem(code: String, delta: Int) {
+        val cur = _ui.value.thali.firstOrNull { it.code == code } ?: return
+        val next = (cur.grams + delta).coerceIn(1, 2000)
+        setThaliItemGrams(code, next)
+    }
+
+    fun moveThaliItem(fromIndex: Int, toIndex: Int) {
+        _ui.update { s ->
+            if (fromIndex !in s.thali.indices || toIndex !in s.thali.indices || fromIndex == toIndex) return@update s
+            val list = s.thali.toMutableList()
+            val moved = list.removeAt(fromIndex)
+            list.add(toIndex, moved)
+            repo.saveThaliForDate(_ui.value.selectedDateIso, list); scheduleAutoDriveSync()
+            s.copy(thali = list)
+        }
+    }
+
+    fun removeFromThali(code: String) {
+        _ui.update { s ->
+            val idx = s.thali.indexOfFirst { it.code == code }
+            if (idx < 0) return@update s
+            val removed = s.thali[idx]
+            lastRemoved = Triple(idx, removed, s.selectedDateIso)
+            val foodName = s.foodsByCode[code]?.name ?: "Food"
+            val list = s.thali.filterNot { it.code == code }
+            repo.saveThaliForDate(s.selectedDateIso, list); scheduleAutoDriveSync()
+            recomputeThaliMetrics(s.copy(thali = list, snackMessage = "Removed $foodName", snackHasUndo = true))
+        }
+    }
+
+    fun undoRemoveFromThali() {
+        val (idx, entry, dateIso) = lastRemoved ?: return
+        lastRemoved = null
+        _ui.update { s ->
+            if (s.selectedDateIso != dateIso) return@update s.copy(snackMessage = null, snackHasUndo = false)
+            if (s.thali.any { it.code == entry.code }) return@update s.copy(snackMessage = null, snackHasUndo = false)
+            val list = s.thali.toMutableList()
+            list.add(idx.coerceIn(0, list.size), entry)
+            repo.saveThaliForDate(s.selectedDateIso, list); scheduleAutoDriveSync()
+            recomputeThaliMetrics(s.copy(thali = list, snackMessage = null, snackHasUndo = false))
+        }
+    }
+
+    // --- Gap-Closer Filters ---
+    fun setGapDiet(diet: String) {
+        _ui.update { s -> recomputeThaliMetrics(s.copy(gapDiet = diet)) }
+    }
+
+    fun setGapCalBudget(budget: Int) {
+        _ui.update { s -> recomputeThaliMetrics(s.copy(gapCalBudget = budget)) }
+    }
+
+    // --- Profile ---
+    fun setProfileKey(key: String) {
+        repo.saveProfileKey(key)
+        val nextBp = _ui.value.bodyProfile.copy(usePersonal = false)
+        repo.saveBodyProfile(nextBp)
+        IfctConstants.activeBodyProfile = nextBp
+        _ui.update { s -> recomputeThaliMetrics(s.copy(profileKey = key, bodyProfile = nextBp)) }
+    }
+
+    fun updateBodyProfile(transform: (UserBodyProfile) -> UserBodyProfile) {
+        val next = transform(_ui.value.bodyProfile)
+        repo.saveBodyProfile(next); scheduleAutoDriveSync()
+        IfctConstants.activeBodyProfile = next
+        _ui.update { s -> recomputeThaliMetrics(s.copy(bodyProfile = next)) }
+    }
+
+    // --- Leaderboard ---
+    fun openLeaderboardForNutrient(code: String, diet: String? = null) {
+        val cur = _ui.value
+        if (cur.subRoute != SubRoute.LEADERBOARD || cur.leaderNutrient != code) {
+            pushNavSnapshot(cur)
+        }
+        _ui.update {
+            it.copy(
+                leaderNutrient = code,
+                leaderDiet = diet ?: it.leaderDiet,
+                subRoute = SubRoute.LEADERBOARD
+            )
+        }
+    }
+
+    fun setLeaderNutrient(code: String) = _ui.update { it.copy(leaderNutrient = code) }
+    fun setLeaderBasis(basis: String) = _ui.update { it.copy(leaderBasis = basis) }
+    fun setLeaderDiet(diet: String) = _ui.update { it.copy(leaderDiet = diet) }
+
+    // --- Custom Foods ---
+
+    fun openCustomEditorWithCopy(food: FoodItem) {
+        val cur = _ui.value
+        if (cur.subRoute != SubRoute.CUSTOM) pushNavSnapshot(cur)
+        _ui.update {
+            it.copy(
+                customEditSeed = food,
+                customEditingCode = null,
+                subRoute = SubRoute.CUSTOM,
+                searchExpanded = false
+            )
+        }
+    }
+
+    fun openCustomEditorForEdit(food: FoodItem) {
+        val cur = _ui.value
+        if (cur.subRoute != SubRoute.CUSTOM) pushNavSnapshot(cur)
+        _ui.update {
+            it.copy(
+                customEditSeed = food,
+                customEditingCode = food.code,
+                subRoute = SubRoute.CUSTOM,
+                searchExpanded = false
+            )
+        }
+    }
+
+    fun clearCustomEditSeed() {
+        _ui.update { it.copy(customEditSeed = null, customEditingCode = null) }
+    }
+
+    fun saveFullCustomFood(
+        existingCode: String?,
+        name: String,
+        servingGrams: Int,
+        isTablet: Boolean,
+        dietTags: String,
+        valuesPer100: Map<String, Double>,
+        addToThaliNow: Boolean
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val serv = if (isTablet) 100 else servingGrams.coerceIn(1, 1000)
+        val code = existingCode ?: "U${(System.currentTimeMillis() % 100000).toString().padStart(5, '0')}"
+
+        val item = FoodItem(
+            code = code,
+            name = cleanName,
+            scientificName = if (isTablet) "Custom, 1 tablet" else "Custom, ${serv}g serving",
+            localNames = "",
+            groupName = if (isTablet) "Supplements" else "My Custom Foods",
+            regions = 0,
+            tags = dietTags,
+            values = valuesPer100.filterValues { it > 0.0 },
+            errors = emptyMap(),
+            defaultGrams = serv
+        )
+
+        _ui.update { s ->
+            val nextCustom = listOf(item) + s.customFoods.filterNot { it.code == code }
+            repo.saveCustomFoods(nextCustom); scheduleAutoDriveSync()
+            val merged = buildList {
+                addAll(nextCustom)
+                addAll(s.cachedOnlineFoods)
+                s.db?.foods?.let { addAll(it) }
+            }
+            val nextThali = if (addToThaliNow && s.thali.none { it.code == code }) {
+                s.thali + ThaliEntry(code, serv)
+            } else s.thali
+            if (addToThaliNow) repo.saveThaliForDate(_ui.value.selectedDateIso, nextThali)
+            recomputeThaliMetrics(
+                s.copy(
+                    customFoods = nextCustom,
+                    allFoods = merged,
+                    foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code },
+                    thali = nextThali,
+                    customEditSeed = null,
+                    customEditingCode = null,
+                    snackMessage = if (existingCode != null) "Updated $cleanName" else "Saved $cleanName",
+                    snackHasUndo = false
+                )
+            )
+        }
+    }
+
+    fun addCustomFood(
+        name: String,
+        servingGrams: Int,
+        kcalPerServing: Double?,
+        proteinG: Double,
+        carbsG: Double,
+        fatG: Double,
+        fiberG: Double,
+        calciumMg: Double,
+        ironMg: Double,
+        vitCMg: Double,
+        addToThaliNow: Boolean
+    ) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val serv = servingGrams.coerceIn(1, 1000)
+        val scaleTo100 = 100.0 / serv.toDouble()
+        val computedKcal = kcalPerServing ?: (proteinG * 4.0 + carbsG * 4.0 + fatG * 9.0)
+
+        val code = "U${(System.currentTimeMillis() % 100000).toString().padStart(5, '0')}"
+        val values = HashMap<String, Double>()
+        if (computedKcal > 0) values["enerc"] = computedKcal * 4.184 * scaleTo100
+        if (proteinG > 0) values["protcnt"] = proteinG * scaleTo100
+        if (carbsG > 0) values["choavldf"] = carbsG * scaleTo100
+        if (fatG > 0) values["fatce"] = fatG * scaleTo100
+        if (fiberG > 0) values["fibtg"] = fiberG * scaleTo100
+        if (calciumMg > 0) values["ca"] = (calciumMg / 1000.0) * scaleTo100
+        if (ironMg > 0) values["fe"] = (ironMg / 1000.0) * scaleTo100
+        if (vitCMg > 0) values["vitc"] = (vitCMg / 1000.0) * scaleTo100
+
+        val item = FoodItem(
+            code = code,
+            name = cleanName,
+            scientificName = "Custom (${serv}g serving)",
+            localNames = "",
+            groupName = "My Custom Foods",
+            regions = 0,
+            tags = "vegetarian veg",
+            values = values,
+            errors = emptyMap(),
+            defaultGrams = serv
+        )
+
+        _ui.update { s ->
+            val nextCustom = listOf(item) + s.customFoods
+            repo.saveCustomFoods(nextCustom); scheduleAutoDriveSync()
+            val merged = buildList {
+                addAll(nextCustom)
+                s.db?.foods?.let { addAll(it) }
+            }
+            val nextThali = if (addToThaliNow) s.thali + ThaliEntry(code, serv) else s.thali
+            if (addToThaliNow) repo.saveThaliForDate(_ui.value.selectedDateIso, nextThali)
+            recomputeThaliMetrics(
+                s.copy(
+                    customFoods = nextCustom,
+                    allFoods = merged,
+                    foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code },
+                    thali = nextThali,
+                    snackMessage = "Saved \"$cleanName\"",
+                    snackHasUndo = false
+                )
+            )
+        }
+    }
+
+    fun deleteCustomFood(code: String) {
+        _ui.update { s ->
+            val nextCustom = s.customFoods.filterNot { it.code == code }
+            repo.saveCustomFoods(nextCustom); scheduleAutoDriveSync()
+            val merged = buildList {
+                addAll(nextCustom)
+                s.db?.foods?.let { addAll(it) }
+            }
+            val nextThali = s.thali.filterNot { it.code == code }
+            repo.saveThaliForDate(_ui.value.selectedDateIso, nextThali)
+            recomputeThaliMetrics(
+                s.copy(
+                    customFoods = nextCustom,
+                    allFoods = merged,
+                    foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code },
+                    thali = nextThali,
+                    snackMessage = "Deleted custom food",
+                    snackHasUndo = false
+                )
+            )
+        }
+    }
+
+    // --- Google Drive AppDataFolder Auto-Backup ---
+    private fun formatSyncTimestamp(): String {
+        val timeStr = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
+        return "Today, $timeStr"
+    }
+
+    fun setDriveAutoBackupEnabled(enabled: Boolean) {
+        repo.saveDriveAutoBackupEnabled(enabled)
+        _ui.update { it.copy(driveAutoBackupEnabled = enabled) }
+    }
+
+    fun onDriveAuthMessage(msg: String) {
+        _ui.update { it.copy(isSyncingDrive = false, snackMessage = msg, snackHasUndo = false) }
+    }
+
+    fun syncBackupToDrive(accessToken: String, silent: Boolean = false) {
+        if (_ui.value.isSyncingDrive) return
+        _ui.update { it.copy(isSyncingDrive = true) }
+        viewModelScope.launch {
+            try {
+                val ok = GoogleDriveBackupService.uploadBackup(accessToken, repo.exportFullBackupJson())
+                if (ok) {
+                    val stamp = formatSyncTimestamp()
+                    repo.saveDriveLastSynced(stamp)
+                    repo.saveDriveAutoBackupEnabled(true)
+                    _ui.update {
+                        it.copy(
+                            isSyncingDrive = false,
+                            driveAutoBackupEnabled = true,
+                            driveLastSynced = stamp,
+                            snackMessage = if (silent) it.snackMessage else "Synced backup to Google Drive",
+                            snackHasUndo = false
+                        )
+                    }
+                } else {
+                    _ui.update {
+                        it.copy(
+                            isSyncingDrive = false,
+                            snackMessage = if (silent) it.snackMessage else "Google Drive sync failed",
+                            snackHasUndo = false
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _ui.update {
+                    it.copy(
+                        isSyncingDrive = false,
+                        snackMessage = if (silent) it.snackMessage else "Couldn't reach Google Drive",
+                        snackHasUndo = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun restoreBackupFromDrive(accessToken: String) {
+        if (_ui.value.isSyncingDrive) return
+        _ui.update { it.copy(isSyncingDrive = true) }
+        viewModelScope.launch {
+            try {
+                val raw = GoogleDriveBackupService.downloadBackup(accessToken)
+                if (raw.isNullOrBlank()) {
+                    _ui.update { it.copy(isSyncingDrive = false, snackMessage = "No Katori backup found on Google Drive", snackHasUndo = false) }
+                } else {
+                    val ok = importFullBackupJson(raw)
+                    _ui.update {
+                        it.copy(
+                            isSyncingDrive = false,
+                            snackMessage = if (ok) "Restored backup from Google Drive" else "Backup file on Drive was invalid",
+                            snackHasUndo = false
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                _ui.update { it.copy(isSyncingDrive = false, snackMessage = "Couldn't download Drive backup", snackHasUndo = false) }
+            }
+        }
+    }
+
+    private fun scheduleAutoDriveSync() {
+        if (!_ui.value.driveAutoBackupEnabled) return
+        autoDriveSyncJob?.cancel()
+        autoDriveSyncJob = viewModelScope.launch {
+            delay(4000L)
+            if (!_ui.value.driveAutoBackupEnabled) return@launch
+            runCatching {
+                val req = AuthorizationRequest.builder()
+                    .setRequestedScopes(listOf(Scope(GoogleDriveBackupService.DRIVE_APPDATA_SCOPE)))
+                    .build()
+                Identity.getAuthorizationClient(getApplication<Application>())
+                    .authorize(req)
+                    .addOnSuccessListener { res ->
+                        val tok = res.accessToken
+                        if (!res.hasResolution() && !tok.isNullOrBlank()) {
+                            syncBackupToDrive(tok, silent = true)
+                        }
+                    }
+            }
+        }
+    }
+
+    // --- Export / Import ---
+    fun exportFullBackupJson(): String = repo.exportFullBackupJson()
+
+    fun importFullBackupJson(raw: String): Boolean {
+        val (days, customCnt, ok) = repo.importFullBackupJson(raw)
+        if (!ok) return importThaliJson(raw)
+        val cur = _ui.value
+        val db = cur.db ?: return false
+        val custom = repo.loadCustomFoods()
+        val cachedOnline = repo.loadCachedOnlineFoods()
+        val bodyProfile = repo.loadBodyProfile()
+        val profileKey = repo.loadProfileKey()
+        val themeMode = repo.loadThemeMode()
+        val spiceAccent = repo.loadSpiceAccent()
+        IfctConstants.activeBodyProfile = bodyProfile
+        val merged = buildList {
+            addAll(custom)
+            addAll(cachedOnline)
+            addAll(db.foods)
+        }
+        val fullLookup = HashMap<String, FoodItem>(merged.size + cur.usdaFoods.size + cur.indbRecipes.size)
+        cur.usdaFoods.forEach { fullLookup[it.code] = it }
+        cur.indbRecipes.forEach { fullLookup[it.code] = it }
+        merged.forEach { fullLookup[it.code] = it }
+        val isToday = cur.selectedDateIso == LocalDate.now().toString()
+        val restoredThali = repo.loadThaliForDate(cur.selectedDateIso, isToday = isToday).filter { fullLookup.containsKey(it.code) }
+        _ui.update { s ->
+            val updated = recomputeThaliMetrics(
+                s.copy(
+                    customFoods = custom,
+                    cachedOnlineFoods = cachedOnline,
+                    allFoods = merged,
+                    foodsByCode = fullLookup,
+                    thali = restoredThali,
+                    bodyProfile = bodyProfile,
+                    profileKey = profileKey,
+                    themeMode = themeMode,
+                    spiceAccent = spiceAccent,
+                    snackMessage = "Restored $days days & $customCnt custom items",
+                    snackHasUndo = false
+                )
+            )
+            updated.copy(trendsSummary = buildTrendsSummary(updated, updated.trendsWindowDays))
+        }
+        return true
+    }
+
+    fun exportThaliJson(): String {
+        val s = _ui.value
+        val obj = JSONObject()
+        obj.put("app", "Katori")
+        obj.put("profile", s.profileKey)
+        val arr = JSONArray()
+        s.thali.forEach { arr.put(JSONObject().put("code", it.code).put("grams", it.grams)) }
+        obj.put("thali", arr)
+        return obj.toString(2)
+    }
+
+    fun buildShareSummaryText(): String {
+        val s = _ui.value
+        val t = IfctMath.effectiveTargets(s.profileKey, s.bodyProfile)
+        val kcal = ((s.thaliTotals["enerc"] ?: 0.0) / 4.184).roundToInt()
+        val p = String.format(Locale.US, "%.1f", s.thaliTotals["protcnt"] ?: 0.0)
+        val c = String.format(Locale.US, "%.1f", s.thaliTotals["choavldf"] ?: 0.0)
+        val f = String.format(Locale.US, "%.1f", s.thaliTotals["fatce"] ?: 0.0)
+        val items = s.thali.mapNotNull { e ->
+            s.foodsByCode[e.code]?.let { "• ${it.name} (${IfctMath.formatQuantity(it, e.grams)})" }
+        }.joinToString("\n")
+        return "My Daily Intake (${s.selectedDateLabel} · Katori)\n$kcal / ${t.kcalTarget} kcal · P ${p}g · C ${c}g · F ${f}g\nMicronutrients: ${s.microsMetCount}/${IfctConstants.CORE_MICROS.size} ≥ 100%\n\n$items"
+    }
+
+    fun importThaliJson(raw: String): Boolean {
+        return try {
+            val obj = JSONObject(raw.trim())
+            val arr = obj.getJSONArray("thali")
+            val parsed = List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                ThaliEntry(o.getString("code"), o.optInt("grams", 100).coerceIn(1, 2000))
+            }.filter { _ui.value.foodsByCode.containsKey(it.code) }
+            if (parsed.isEmpty()) return false
+            val prof = obj.optString("profile", _ui.value.profileKey)
+            val validProf = if (IfctConstants.ICMR_BY_KEY.containsKey(prof)) prof else _ui.value.profileKey
+            repo.saveThaliForDate(_ui.value.selectedDateIso, parsed)
+            repo.saveProfileKey(validProf)
+            _ui.update { s ->
+                recomputeThaliMetrics(s.copy(thali = parsed, profileKey = validProf, snackMessage = "Imported ${parsed.size} foods", snackHasUndo = false))
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun consumeSnack() {
+        _ui.update { it.copy(snackMessage = null, snackHasUndo = false) }
+    }
+}

@@ -1,0 +1,43 @@
+{
+  "version": "2025.1",
+  "source": "ICMR-NIN 2024 \u00b7 FAO 2013 \u00b7 EFSA 2025",
+  "macroDefaults": {
+    "proteinPerKg": 0.83,
+    "carbsG": 130.0,
+    "fatEnergyPct": 25.0
+  },
+  "faoAminoPattern": {
+    "his": 15.0,
+    "ile": 30.0,
+    "leu": 59.0,
+    "lys": 45.0,
+    "saa": 22.0,
+    "aaa": 38.0,
+    "thr": 23.0,
+    "trp": 6.0,
+    "val": 39.0
+  },
+  "thresholds": {
+    "retinolUlUg": 3000.0,
+    "satFatTargetPct": 7.0,
+    "satFatAlertPct": 7.5,
+    "phyFeAlert": 1.0,
+    "phyFeHigh": 6.0,
+    "vitcFeTarget": 2.0,
+    "vitcFeHighTarget": 4.0,
+    "phyZnModerate": 5.0,
+    "phyZnLow": 15.0,
+    "oxalateHighMg": 150.0,
+    "lowFatAlertG": 10.0
+  },
+  "upperLimitsGrams": {
+    "vitb6c": 0.012,
+    "se": 0.000255,
+    "fe": 0.04,
+    "mn": 0.008,
+    "vite": 0.3,
+    "vitd": 0.0001,
+    "ca": 2.5,
+    "zn": 0.04
+  }
+}
