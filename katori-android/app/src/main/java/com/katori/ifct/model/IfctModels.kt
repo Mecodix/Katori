@@ -81,6 +81,13 @@ data class ThaliEntry(val code: String, val grams: Int, val eaten: Boolean = fal
 data class ChapterSpec(val id: String, val label: String)
 
 @Immutable
+data class RdaStandardMeta(
+    val key: String,
+    val label: String,
+    val shortLabel: String,
+    val desc: String
+)
+
 data class IcmrProfile(
     val key: String,
     val shortLabel: String,
@@ -363,6 +370,62 @@ object IfctConstants {
     )
 
     val ICMR_BY_KEY = ICMR_PROFILES.associateBy { it.key }
+
+    @Volatile
+    var activeRdaStandard: String = "icmr"
+
+    val RDA_STANDARDS = listOf(
+        RdaStandardMeta("icmr", "ICMR-NIN 2024", "ICMR-NIN RDA", "India — plant-adjusted bioavailability"),
+        RdaStandardMeta("nih", "NIH DRI (US)", "NIH DRI", "US & Canada — IOM / NASEM adult targets"),
+        RdaStandardMeta("efsa", "EFSA DRV (EU)", "EFSA DRV", "Europe — EFSA population reference intakes")
+    )
+
+    fun rdaStandardMeta(key: String = activeRdaStandard): RdaStandardMeta =
+        RDA_STANDARDS.firstOrNull { it.key == key } ?: RDA_STANDARDS.first()
+
+    // Official NIH / NASEM Adult (19–50y) DRI targets (in grams)
+    val NIH_DRI_MALE = mapOf(
+        "vita" to 900e-6, "thia" to 1.2e-3, "ribf" to 1.3e-3, "nia" to 16e-3, "pantac" to 5e-3,
+        "vitb6c" to 1.3e-3, "biot" to 30e-6, "folsum" to 400e-6, "vitb12" to 2.4e-6, "choln" to 0.55,
+        "vitc" to 90e-3, "vitd" to 15e-6, "vite" to 15e-3, "vitk" to 120e-6,
+        "ca" to 1000e-3, "mg" to 400e-3, "p" to 700e-3, "k" to 3400e-3, "na" to 1500e-3,
+        "cr" to 35e-6, "cu" to 0.9e-3, "fe" to 8e-3, "mn" to 2.3e-3, "mo" to 45e-6, "se" to 55e-6, "zn" to 11e-3
+    )
+
+    val NIH_DRI_FEMALE = mapOf(
+        "vita" to 700e-6, "thia" to 1.1e-3, "ribf" to 1.1e-3, "nia" to 14e-3, "pantac" to 5e-3,
+        "vitb6c" to 1.3e-3, "biot" to 30e-6, "folsum" to 400e-6, "vitb12" to 2.4e-6, "choln" to 0.425,
+        "vitc" to 75e-3, "vitd" to 15e-6, "vite" to 15e-3, "vitk" to 90e-6,
+        "ca" to 1000e-3, "mg" to 310e-3, "p" to 700e-3, "k" to 2600e-3, "na" to 1500e-3,
+        "cr" to 25e-6, "cu" to 0.9e-3, "fe" to 18e-3, "mn" to 1.8e-3, "mo" to 45e-6, "se" to 55e-6, "zn" to 8e-3
+    )
+
+    // Official EFSA Adult Dietary Reference Values (PRI/AI, in grams)
+    val EFSA_DRV_MALE = mapOf(
+        "vita" to 750e-6, "thia" to 1.1e-3, "ribf" to 1.6e-3, "nia" to 16e-3, "pantac" to 5e-3,
+        "vitb6c" to 1.7e-3, "biot" to 40e-6, "folsum" to 330e-6, "vitb12" to 4e-6, "choln" to 0.40,
+        "vitc" to 110e-3, "vitd" to 15e-6, "vite" to 13e-3, "vitk" to 70e-6,
+        "ca" to 950e-3, "mg" to 350e-3, "p" to 550e-3, "k" to 3500e-3, "na" to 2000e-3,
+        "cr" to 40e-6, "cu" to 1.6e-3, "fe" to 11e-3, "mn" to 3e-3, "mo" to 65e-6, "se" to 70e-6, "zn" to 14e-3
+    )
+
+    val EFSA_DRV_FEMALE = mapOf(
+        "vita" to 650e-6, "thia" to 0.9e-3, "ribf" to 1.6e-3, "nia" to 13e-3, "pantac" to 5e-3,
+        "vitb6c" to 1.6e-3, "biot" to 40e-6, "folsum" to 330e-6, "vitb12" to 4e-6, "choln" to 0.40,
+        "vitc" to 95e-3, "vitd" to 15e-6, "vite" to 11e-3, "vitk" to 70e-6,
+        "ca" to 950e-3, "mg" to 300e-3, "p" to 550e-3, "k" to 3500e-3, "na" to 2000e-3,
+        "cr" to 40e-6, "cu" to 1.3e-3, "fe" to 16e-3, "mn" to 3e-3, "mo" to 65e-6, "se" to 70e-6, "zn" to 11e-3
+    )
+
+    fun rdaTargetFor(code: String, baseProfileKey: String, standard: String = activeRdaStandard): Double? {
+        val isFem = baseProfileKey.startsWith("fem")
+        val prof = ICMR_BY_KEY[baseProfileKey] ?: ICMR_PROFILES.first()
+        return when (standard) {
+            "nih" -> (if (isFem) NIH_DRI_FEMALE else NIH_DRI_MALE)[code] ?: prof.rda[code]
+            "efsa" -> (if (isFem) EFSA_DRV_FEMALE else EFSA_DRV_MALE)[code] ?: prof.rda[code]
+            else -> prof.rda[code]
+        }
+    }
 
     val DEFAULT_TEMPLATES = mapOf(
         "Indian Veg Day" to listOf(
@@ -996,7 +1059,7 @@ object IfctMath {
             // IOM / WHO-FAO paired amino acid DRIs split evenly (Met+Cys = 19 mg/kg; Phe+Tyr = 33 mg/kg)
             "met", "cys" -> 0.0095 * t.weightKg
             "phe", "tyr" -> 0.0165 * t.weightKg
-            else -> prof.rda[code]
+            else -> IfctConstants.rdaTargetFor(code, t.baseProfileKey)
         }
         if (target == null && meta?.rdaMale != null) {
             target = if (meta.rdaMale < 0.0) abs(meta.rdaMale) * t.weightKg else meta.rdaMale

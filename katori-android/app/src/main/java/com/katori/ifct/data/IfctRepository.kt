@@ -376,6 +376,9 @@ class IfctRepository(private val context: Context) {
     fun loadProfileKey(): String = prefs.getString("profile_v2", "male_sed") ?: "male_sed"
     fun saveProfileKey(key: String) = prefs.edit().putString("profile_v2", key).apply()
 
+    fun loadRdaStandard(): String = prefs.getString("rda_standard_v1", "icmr") ?: "icmr"
+    fun saveRdaStandard(std: String) = prefs.edit().putString("rda_standard_v1", std).apply()
+
     fun loadThemeMode(): String = prefs.getString("theme_mode_v2", "dimmed") ?: "dimmed"
     fun saveThemeMode(mode: String) = prefs.edit().putString("theme_mode_v2", mode).apply()
 
@@ -472,6 +475,7 @@ class IfctRepository(private val context: Context) {
             try { root.put("userProfile", JSONObject(it)) } catch (_: Exception) {}
         }
         root.put("profileKey", loadProfileKey())
+        root.put("rdaStandard", loadRdaStandard())
         root.put("themeMode", loadThemeMode())
         root.put("spiceAccent", loadSpiceAccent())
         return root.toString(2)

@@ -149,7 +149,7 @@ fun ThaliDetailScreen(
             Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 SubRouteHeader(
                     title = "Full Day Nutrition",
-                    subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal   ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else "${ui.thali.size} foods logged",
+                    subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal   ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else "${ui.thali.size} foods logged   ${IfctConstants.rdaStandardMeta(ui.rdaStandard).shortLabel}",
                     onBack = { vm.navigateBack() }
                 )
             }

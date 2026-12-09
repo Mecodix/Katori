@@ -2354,7 +2354,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 SubRouteHeader(
                     title = "Daily Targets",
-                    subtitle = if (bp.usePersonal) "Mifflin-St Jeor, Morton et al." else "ICMR-NIN 2020 Reference",
+                    subtitle = IfctConstants.rdaStandardMeta(ui.rdaStandard).let { rda -> if (bp.usePersonal) "Mifflin-St Jeor   ${rda.shortLabel}" else "${rda.label} Reference" },
                     onBack = { vm.navigateBack() }
                 )
             }
@@ -2506,6 +2506,81 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             }
                         )
                         Spacer(Modifier.height(20.dp))
+
+                        // Sleek Borderless Micronutrient RDA Standard Picker
+                        run {
+                            val curRda = IfctConstants.rdaStandardMeta(ui.rdaStandard)
+                            var rdaMenuOpen by remember { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (p.isDark) Color(0xFF1A1918) else p.tonal1)
+                                    .clickable { rdaMenuOpen = true }
+                                    .padding(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Micronutrient RDA",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                    color = p.inkSub
+                                )
+                                Box {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = curRda.label,
+                                            fontFamily = KatoriFonts.Manrope,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 14.sp,
+                                            color = p.acc
+                                        )
+                                        Icon(Icons.Rounded.ExpandMore, "Select RDA standard", tint = p.inkDim, modifier = Modifier.size(18.dp))
+                                    }
+                                    DropdownMenu(
+                                        expanded = rdaMenuOpen,
+                                        onDismissRequest = { rdaMenuOpen = false },
+                                        containerColor = if (p.isDark) Color(0xFF1E1D1B) else p.tonal1,
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        IfctConstants.RDA_STANDARDS.forEach { std ->
+                                            val sel = ui.rdaStandard == std.key
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Column {
+                                                        Text(
+                                                            text = std.label,
+                                                            fontFamily = KatoriFonts.Manrope,
+                                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold,
+                                                            fontSize = 14.sp,
+                                                            color = if (sel) p.acc else p.ink
+                                                        )
+                                                        Text(
+                                                            text = std.desc,
+                                                            fontFamily = KatoriFonts.Manrope,
+                                                            fontSize = 12.5.sp,
+                                                            color = p.inkDim
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    vm.setRdaStandard(std.key)
+                                                    rdaMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
                     }
                 }
 

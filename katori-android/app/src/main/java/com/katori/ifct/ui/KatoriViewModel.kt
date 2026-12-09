@@ -129,6 +129,7 @@ data class KatoriUiState(
     val gapsExpanded: Boolean = false,
     val thali: List<ThaliEntry> = emptyList(),
     val profileKey: String = "male_sed",
+    val rdaStandard: String = "icmr",
     val bodyProfile: UserBodyProfile = UserBodyProfile(),
 
     // Smart Gap-Closer filters
@@ -209,6 +210,10 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             val todayIso = LocalDate.now().toString()
             val thali = repo.loadThaliForDate(todayIso, isToday = true)
             val profileKey = repo.loadProfileKey()
+        val rdaStandard = repo.loadRdaStandard()
+        IfctConstants.activeRdaStandard = rdaStandard
+            val rdaStandard = repo.loadRdaStandard()
+            IfctConstants.activeRdaStandard = rdaStandard
             val bodyProfile = repo.loadBodyProfile()
             IfctConstants.activeBodyProfile = bodyProfile
             val themeMode = repo.loadThemeMode()
@@ -241,6 +246,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 cachedOnlineFoods = cachedOnline,
                 thali = validThali,
                 profileKey = profileKey,
+                rdaStandard = rdaStandard,
                 bodyProfile = bodyProfile,
                 themeMode = themeMode,
                 spiceAccent = spiceAccent,
@@ -1033,6 +1039,13 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // --- Profile ---
+    fun setRdaStandard(std: String) {
+        val clean = if (std in setOf("icmr", "nih", "efsa")) std else "icmr"
+        repo.saveRdaStandard(clean); scheduleAutoDriveSync()
+        IfctConstants.activeRdaStandard = clean
+        _ui.update { s -> recomputeThaliMetrics(s.copy(rdaStandard = clean, skippedGapCodes = emptySet())) }
+    }
+
     fun setProfileKey(key: String) {
         repo.saveProfileKey(key)
         val nextBp = _ui.value.bodyProfile.copy(usePersonal = false)
@@ -1378,6 +1391,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     thali = restoredThali,
                     bodyProfile = bodyProfile,
                     profileKey = profileKey,
+                    rdaStandard = rdaStandard,
                     themeMode = themeMode,
                     spiceAccent = spiceAccent,
                     snackMessage = "Restored $days days & $customCnt custom items",
