@@ -781,19 +781,6 @@ fun MoreHubScreen(
     // Clean Databases & Guidelines Modal (triggered from slim utility row)
     if (showDbModal) {
         val dbSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val dbScope = rememberCoroutineScope()
-        var dbDismissing by remember { mutableStateOf(false) }
-        fun closeDbSheet() {
-            if (dbDismissing) return
-            dbDismissing = true
-            dbScope.launch {
-                try {
-                    dbSheetState.hide()
-                } finally {
-                    showDbModal = false
-                }
-            }
-        }
         ModalBottomSheet(
             onDismissRequest = { showDbModal = false },
             sheetState = dbSheetState,
@@ -809,16 +796,13 @@ fun MoreHubScreen(
                     .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Databases & Guidelines", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
-                    TextButton(onClick = { closeDbSheet() }) {
-                        Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
-                    }
-                }
+                Text(
+                    text = "Databases & Guidelines",
+                    fontFamily = KatoriFonts.Signature,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 22.sp,
+                    color = p.ink
+                )
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val sources = listOf(
                         Triple("Clinical Guidelines", "ICMR-NIN 2024, FAO, EFSA (v${ui.rulesVersion})", "RULES_SYNC"),
