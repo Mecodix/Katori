@@ -100,6 +100,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.IntOffset
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.katori.ifct.ui.theme.TopScrollFade
 
 /**
  * Katori v4.0 Home Screen:

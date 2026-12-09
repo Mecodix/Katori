@@ -1424,7 +1424,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         val items = s.thali.mapNotNull { e ->
             s.foodsByCode[e.code]?.let { "• ${it.name} (${IfctMath.formatQuantity(it, e.grams)})" }
         }.joinToString("\n")
-        return "My Daily Intake (${s.selectedDateLabel} · Katori)\n$kcal / ${t.kcalTarget} kcal · P ${p}g · C ${c}g · F ${f}g\nMicronutrients: ${s.microsMetCount}/${IfctConstants.CORE_MICROS.size} ≥ 100%\n\n$items"
+        return "My Daily Intake (${s.selectedDateLabel}, Katori)\n$kcal / ${t.kcalTarget} kcal  P ${p}g  C ${c}g  F ${f}g\nMicronutrients: ${s.microsMetCount}/${IfctConstants.CORE_MICROS.size} ≥ 100%\n\n$items"
     }
 
     fun importThaliJson(raw: String): Boolean {

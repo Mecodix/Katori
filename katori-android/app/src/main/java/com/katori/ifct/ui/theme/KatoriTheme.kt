@@ -461,13 +461,21 @@ fun FoodMetaText(
 @Composable
 fun TopScrollFade(
     modifier: Modifier = Modifier,
-    height: Dp = 14.dp
+    height: Dp = 14.dp,
+    visible: Boolean = true
 ) {
+    val fadeAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 180),
+        label = "topScrollFadeAlpha"
+    )
+    if (fadeAlpha <= 0.01f) return
     val p = LocalKatoriPalette.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .graphicsLayer { alpha = fadeAlpha }
             .background(
                 Brush.verticalGradient(
                     colorStops = arrayOf(

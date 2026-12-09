@@ -125,6 +125,10 @@ import com.katori.ifct.ui.theme.LocalKatoriPalette
 import com.katori.ifct.ui.theme.TopScrollFade
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 
 @Composable
 fun KatoriAppRoot(
@@ -284,7 +288,6 @@ fun KatoriAppRoot(
                                 LogDateHeaderBar(ui = ui, vm = vm)
                                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                     ThaliHomeScreen(ui, vm, bp)
-                                    TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
                                 }
                             }
 
@@ -308,7 +311,6 @@ fun KatoriAppRoot(
                                 ExploreSearchTriggerBar(ui = ui, vm = vm, onScanBarcode = launchBarcodeScan)
                                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                     ExploreScreen(ui, vm, bp)
-                                    TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
                                 }
                             }
 
@@ -1358,6 +1360,7 @@ private fun RefinedNavDock(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppearanceDialog(
     themeMode: String,
@@ -1367,79 +1370,93 @@ private fun AppearanceDialog(
     onDismiss: () -> Unit
 ) {
     val p = LocalKatoriPalette.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val modes = listOf("dimmed" to "Obsidian", "oled" to "OLED", "light" to "Linen")
     val modeIdx = modes.indexOfFirst { it.first == themeMode }.let { if (it >= 0) it else 0 }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = if (p.isDark) Color(0xFF181715) else p.tonal1,
-        titleContentColor = p.ink,
-        title = {
-            Text("Appearance", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("SURFACE", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
-                    CustomSegmentedTrack(
-                        options = modes.map { it.second to null },
-                        selectedIndex = modeIdx,
-                        onSelect = { onThemeChange(modes[it].first) }
-                    )
+        sheetState = sheetState,
+        containerColor = p.tonal1,
+        contentColor = p.ink,
+        scrimColor = Color.Black.copy(alpha = 0.56f),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = p.inkDim.copy(alpha = 0.35f)) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Appearance", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
+                TextButton(onClick = onDismiss) {
+                    Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
+            }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("ACCENT", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            Triple("saffron", "Brass", Color(0xFFECA83A)),
-                            Triple("cardamom", "Emerald", Color(0xFF47C488)),
-                            Triple("terracotta", "Terracotta", Color(0xFFE6674C)),
-                            Triple("jamun", "Cobalt", Color(0xFF8190F5))
-                        ).forEach { (key, label, swatch) ->
-                            val active = spiceAccent == key
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("SURFACE", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                CustomSegmentedTrack(
+                    options = modes.map { it.second to null },
+                    selectedIndex = modeIdx,
+                    onSelect = { onThemeChange(modes[it].first) }
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ACCENT", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        Triple("saffron", "Brass", Color(0xFFECA83A)),
+                        Triple("cardamom", "Emerald", Color(0xFF47C488)),
+                        Triple("terracotta", "Terracotta", Color(0xFFE6674C)),
+                        Triple("jamun", "Cobalt", Color(0xFF8190F5))
+                    ).forEach { (key, label, swatch) ->
+                        val active = spiceAccent == key
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (active) p.tonal2 else Color.Transparent)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onAccentChange(key) }
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) { onAccentChange(key) }
-                                    .padding(vertical = 4.dp)
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .background(swatch),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (active) {
-                                        Icon(Icons.Rounded.Check, null, tint = Color(0xFF121110), modifier = Modifier.size(16.dp))
-                                    }
+                                if (active) {
+                                    Icon(Icons.Rounded.Check, null, tint = Color(0xFF121110), modifier = Modifier.size(16.dp))
                                 }
-                                Spacer(Modifier.height(5.dp))
-                                Text(
-                                    text = label,
-                                    fontFamily = KatoriFonts.Manrope,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.5.sp,
-                                    color = if (active) p.ink else p.inkDim
-                                )
                             }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = label,
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 12.sp,
+                                color = if (active) p.ink else p.inkDim
+                            )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
-            }
         }
-    )
+    }
 }
 
 @Composable

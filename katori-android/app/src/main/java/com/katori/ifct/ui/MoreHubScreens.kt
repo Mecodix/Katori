@@ -147,6 +147,10 @@ import com.katori.ifct.ui.theme.LocalKatoriPalette
 import com.katori.ifct.ui.theme.TopScrollFade
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 
 /**
  * Dynamic, Decluttered "More" Hub:
@@ -154,6 +158,7 @@ import kotlin.math.roundToInt
  * - Ultra-compact 48dp utility rows underneath (Daily Targets, Appearance, Databases & Guidelines)
  * - Clean Databases & Guidelines modal on tap (zero bottom wall clutter!)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreHubScreen(
     ui: KatoriUiState,
@@ -444,7 +449,7 @@ fun MoreHubScreen(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(if (p.isDark) Color(0xFF232220) else p.tonal2)
+                                            .background(p.tonal2)
                                             .clickable {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 vm.openLeaderboardForNutrient(code)
@@ -467,7 +472,7 @@ fun MoreHubScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SlimUtilityRow(
                         title = "Daily Targets",
-                        value = "${String.format(Locale.US, "%,d", targets.kcalTarget)} kcal  ${targets.proteinG.roundToInt()}g P",
+                        value = "${String.format(Locale.US, "%,d", targets.kcalTarget)} kcal  ${targets.proteinG.roundToInt()}g P  ${IfctConstants.rdaStandardMeta(ui.rdaStandard).key.uppercase(Locale.US)}",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.openSubRoute(SubRoute.PROFILE)
@@ -552,30 +557,48 @@ fun MoreHubScreen(
             }
         }
 
-        if (moreScrolled) {
-            TopScrollFade(
-                modifier = Modifier.align(Alignment.TopCenter),
-                height = statusTop + 14.dp
-            )
-        }
+        TopScrollFade(
+            modifier = Modifier.align(Alignment.TopCenter),
+            height = statusTop + 14.dp,
+            visible = moreScrolled
+        )
     }
 
     // Clean Backup & Sync Modal (triggered from More -> Backup & Sync row)
     if (showBackupModal) {
-        AlertDialog(
+        val backupSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { showBackupModal = false },
-            containerColor = if (p.isDark) Color(0xFF181715) else p.tonal1,
-            titleContentColor = p.ink,
-            title = {
-                Text("Backup & Sync", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
-            },
-            text = {
+            sheetState = backupSheetState,
+            containerColor = p.tonal1,
+            contentColor = p.ink,
+            scrimColor = Color.Black.copy(alpha = 0.56f),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = p.inkDim.copy(alpha = 0.35f)) }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Backup & Sync", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
+                    TextButton(onClick = { showBackupModal = false }) {
+                        Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                    }
+                }
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(if (p.isDark) Color(0xFF1C1B19) else p.tonal2)
+                            .background(p.tonal2)
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -622,14 +645,14 @@ fun MoreHubScreen(
                     if (ui.driveAutoBackupEnabled) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             KatoriChip(
-                                backgroundColor = if (p.isDark) Color(0xFF1C1B19) else p.tonal2,
+                                backgroundColor = p.tonal2,
                                 onClick = { triggerDriveAction("sync") },
                                 modifier = Modifier.weight(1f).height(38.dp)
                             ) {
                                 Text(if (ui.isSyncingDrive) "Syncing…" else "Sync Now", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
                             }
                             KatoriChip(
-                                backgroundColor = if (p.isDark) Color(0xFF1C1B19) else p.tonal2,
+                                backgroundColor = p.tonal2,
                                 onClick = { triggerDriveAction("restore") },
                                 modifier = Modifier.weight(1f).height(38.dp)
                             ) {
@@ -650,7 +673,7 @@ fun MoreHubScreen(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         KatoriChip(
-                            backgroundColor = if (p.isDark) Color(0xFF1C1B19) else p.tonal2,
+                            backgroundColor = p.tonal2,
                             onClick = {
                                 exportBackupLauncher.launch("katori-backup-${LocalDate.now()}.json")
                             },
@@ -659,7 +682,7 @@ fun MoreHubScreen(
                             Text("Export JSON", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.ink)
                         }
                         KatoriChip(
-                            backgroundColor = if (p.isDark) Color(0xFF1C1B19) else p.tonal2,
+                            backgroundColor = p.tonal2,
                             onClick = {
                                 importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                             },
@@ -699,13 +722,8 @@ fun MoreHubScreen(
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showBackupModal = false }) {
-                    Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
-                }
             }
-        )
+        }
     }
 
     if (showPasteBackupDialog) {
@@ -750,7 +768,7 @@ fun MoreHubScreen(
     if (showDbModal) {
         AlertDialog(
             onDismissRequest = { showDbModal = false },
-            containerColor = if (p.isDark) Color(0xFF181715) else p.tonal1,
+            containerColor = p.tonal1,
             titleContentColor = p.ink,
             title = {
                 Text("Databases & Guidelines", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
@@ -783,7 +801,7 @@ fun MoreHubScreen(
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (p.isDark) Color(0xFF232220) else p.tonal2)
+                                        .background(p.tonal2)
                                         .clickable(enabled = !busy) {
                                             if (badge == "USDA_SYNC") vm.checkUsdaUpdateNow() else vm.checkRulesUpdateNow()
                                         }
@@ -867,7 +885,7 @@ private fun BentoTile(
         animationSpec = spring<Float>(dampingRatio = 0.72f, stiffness = 420f),
         label = "bentoScale"
     )
-    val tileBg = if (p.isDark) Color(0xFF1A1918) else p.tonal1
+    val tileBg = p.tonal1
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -1138,7 +1156,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         DropdownMenu(
                             expanded = showDietMenu,
                             onDismissRequest = { showDietMenu = false },
-                            containerColor = if (p.isDark) Color(0xFF1E1D1B) else p.tonal1,
+                            containerColor = p.tonal2,
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             listOf("all" to "All Diets", "veg" to "Veg", "egg" to "Egg", "fish" to "Fish", "nonveg" to "Meat").forEach { (d, label) ->
@@ -1371,7 +1389,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             }
         }
             }
-            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = lbListState.firstVisibleItemIndex > 0 || lbListState.firstVisibleItemScrollOffset > 10)
         }
     }
 }
@@ -1695,7 +1713,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     }
                 }
                 }
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
             }
         } else {
             // BORDERLESS EDITORIAL CUSTOM FOOD EDITOR (Unified #0F0F0E Canvas + Pinned Primary CTA)
@@ -1845,7 +1863,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         .fillMaxWidth()
                                         .height(48.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(if (p.isDark) Color(0xFF1A1918) else p.tonal1)
+                                        .background(p.tonal1)
                                         .clickable { dietMenuOpen = true }
                                         .padding(horizontal = 14.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1876,7 +1894,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         DropdownMenu(
                                             expanded = dietMenuOpen,
                                             onDismissRequest = { dietMenuOpen = false },
-                                            containerColor = if (p.isDark) Color(0xFF1E1D1B) else p.tonal1,
+                                            containerColor = p.tonal2,
                                             shape = RoundedCornerShape(14.dp)
                                         ) {
                                             dietOptions.forEach { (tag, label, dotCol) ->
@@ -2009,7 +2027,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     }
                 }
 
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
 
                 // 3. Pinned Primary CTA at Bottom with Subtle Gradient Fade
                 Box(
@@ -2027,7 +2045,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     val canSave = name.isNotBlank()
                     KatoriChip(
                         active = canSave,
-                        backgroundColor = if (canSave) p.acc else if (p.isDark) Color(0xFF232220) else p.tonal2,
+                        backgroundColor = if (canSave) p.acc else p.tonal2,
                         onClick = {
                             if (canSave) {
                                 val servG = if (isTablet) 100 else (serving.toIntOrNull() ?: 100).coerceIn(1, 1000)
@@ -2091,7 +2109,7 @@ fun CustomSegmentedTrack(
 ) {
     val p = LocalKatoriPalette.current
     val count = options.size.coerceAtLeast(1)
-    val activePillBg = if (p.isDark) Color(0xFF2A2724) else p.tonal2
+    val activePillBg = p.tonal2
 
     BoxWithConstraints(
         modifier = Modifier
@@ -2516,7 +2534,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     .fillMaxWidth()
                                     .height(50.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (p.isDark) Color(0xFF1A1918) else p.tonal1)
+                                    .background(p.tonal1)
                                     .clickable { rdaMenuOpen = true }
                                     .padding(horizontal = 14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2546,7 +2564,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     DropdownMenu(
                                         expanded = rdaMenuOpen,
                                         onDismissRequest = { rdaMenuOpen = false },
-                                        containerColor = if (p.isDark) Color(0xFF1E1D1B) else p.tonal1,
+                                        containerColor = p.tonal2,
                                         shape = RoundedCornerShape(14.dp)
                                     ) {
                                         IfctConstants.RDA_STANDARDS.forEach { std ->
@@ -2761,7 +2779,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             .fillMaxWidth()
                                             .height(50.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (p.isDark) Color(0xFF1A1918) else p.tonal1)
+                                            .background(p.tonal1)
                                             .clickable { actMenuOpen = true }
                                             .padding(horizontal = 14.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2798,7 +2816,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             DropdownMenu(
                                                 expanded = actMenuOpen,
                                                 onDismissRequest = { actMenuOpen = false },
-                                                containerColor = if (p.isDark) Color(0xFF1E1D1B) else p.tonal1,
+                                                containerColor = p.tonal2,
                                                 shape = RoundedCornerShape(14.dp)
                                             ) {
                                                 activities.forEachIndexed { idx, (key, title, desc) ->
@@ -2947,7 +2965,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 }
 
             }
-            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
         }
     }
 

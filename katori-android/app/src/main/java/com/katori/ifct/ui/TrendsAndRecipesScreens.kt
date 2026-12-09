@@ -504,7 +504,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     }
                 }
             }
-            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+            TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
         }
     }
 }
@@ -719,7 +719,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         }
                     }
                 }
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
             }
         } else {
             // BORDERLESS MULTI-INGREDIENT RECIPE EDITOR (FAO/INFOODS Mixed Method + USDA Release 6 %TR)
@@ -1044,7 +1044,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     }
                 }
 
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter))
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 10)
 
                 // Pinned Bottom Primary CTA
                 Box(
