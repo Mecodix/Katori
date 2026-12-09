@@ -524,7 +524,7 @@ private fun NutrientContributorsDialog(
                     onClick = onOpenLeaderboard,
                     modifier = Modifier.weight(1f).height(42.dp)
                 ) {
-                    Text("Top Foods →", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.onAcc)
+                    Text("Top Foods →", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.accInk)
                 }
             }
         }

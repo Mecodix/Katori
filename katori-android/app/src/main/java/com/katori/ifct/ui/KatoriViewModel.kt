@@ -210,8 +210,6 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             val todayIso = LocalDate.now().toString()
             val thali = repo.loadThaliForDate(todayIso, isToday = true)
             val profileKey = repo.loadProfileKey()
-        val rdaStandard = repo.loadRdaStandard()
-        IfctConstants.activeRdaStandard = rdaStandard
             val rdaStandard = repo.loadRdaStandard()
             IfctConstants.activeRdaStandard = rdaStandard
             val bodyProfile = repo.loadBodyProfile()
@@ -1367,6 +1365,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         val cachedOnline = repo.loadCachedOnlineFoods()
         val bodyProfile = repo.loadBodyProfile()
         val profileKey = repo.loadProfileKey()
+        val rdaStandard = repo.loadRdaStandard()
+        IfctConstants.activeRdaStandard = rdaStandard
         val themeMode = repo.loadThemeMode()
         val spiceAccent = repo.loadSpiceAccent()
         IfctConstants.activeBodyProfile = bodyProfile
