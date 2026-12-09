@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Remove
@@ -394,6 +395,10 @@ fun ThaliHomeScreen(
                                 onInspectFood = { sug ->
                                     focusManager.clearFocus()
                                     vm.openFoodInExplore(sug.food.code, sug.servingGrams)
+                                },
+                                onSkipFood = { sug ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.skipGapSuggestion(sug.food.code)
                                 }
                             )
                         }
@@ -994,7 +999,8 @@ private fun CloseYourGapsInlineContent(
     onBudgetChange: (Int) -> Unit,
     onTapDeficit: (String) -> Unit,
     onAddFood: (GapSuggestion) -> Unit,
-    onInspectFood: (GapSuggestion) -> Unit
+    onInspectFood: (GapSuggestion) -> Unit,
+    onSkipFood: (GapSuggestion) -> Unit
 ) {
     val p = LocalKatoriPalette.current
     val db = ui.db
@@ -1121,26 +1127,53 @@ private fun CloseYourGapsInlineContent(
                             }
                         }
                     }
-                    KatoriChip(
-                        backgroundColor = quickAddBg,
-                        onClick = { onAddFood(sug) },
-                        modifier = Modifier
-                            .height(28.dp)
-                            .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            text = "+ Add",
-                            fontFamily = KatoriFonts.Manrope,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            color = p.acc,
-                            modifier = Modifier.padding(horizontal = 10.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .clickable { onSkipFood(sug) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Swap suggestion",
+                                tint = p.inkDim.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        KatoriChip(
+                            backgroundColor = quickAddBg,
+                            onClick = { onAddFood(sug) },
+                            modifier = Modifier
+                                .height(28.dp)
+                                .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                        ) {
+                            Text(
+                                text = "+ Add",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                color = p.acc,
+                                modifier = Modifier.padding(horizontal = 10.dp)
+                            )
+                        }
                     }
                 }
                 if (idx < ui.gapSuggestions.lastIndex) {
                     HorizontalDivider(thickness = 0.6.dp, color = p.sep)
                 }
+            }
+            if (ui.gapDiet == "veg" && ui.topDeficits.any { it.first == "vitd" }) {
+                Text(
+                    text = "15–20 min sunlight or D3 covers remaining Vitamin D.",
+                    fontFamily = KatoriFonts.Manrope,
+                    fontSize = 12.sp,
+                    color = p.inkDim
+                )
             }
         }
     }

@@ -134,6 +134,7 @@ data class KatoriUiState(
     // Smart Gap-Closer filters
     val gapDiet: String = "veg",
     val gapCalBudget: Int = 250,
+    val skippedGapCodes: Set<String> = emptySet(),
 
     // Precomputed Thali aggregates
     val thaliTotals: Map<String, Double> = emptyMap(),
@@ -303,7 +304,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             nutrientsByCode = db.nutrientsByCode,
             profileKey = state.profileKey,
             dietFilter = state.gapDiet,
-            calBudget = state.gapCalBudget
+            calBudget = state.gapCalBudget,
+            skippedCodes = state.skippedGapCodes
         )
         val nudges = IfctMath.computeBioNudges(totals, db.nutrientsByCode, state.profileKey, state.useKcal)
 
@@ -1019,11 +1021,15 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Gap-Closer Filters ---
     fun setGapDiet(diet: String) {
-        _ui.update { s -> recomputeThaliMetrics(s.copy(gapDiet = diet)) }
+        _ui.update { s -> recomputeThaliMetrics(s.copy(gapDiet = diet, skippedGapCodes = emptySet())) }
     }
 
     fun setGapCalBudget(budget: Int) {
-        _ui.update { s -> recomputeThaliMetrics(s.copy(gapCalBudget = budget)) }
+        _ui.update { s -> recomputeThaliMetrics(s.copy(gapCalBudget = budget, skippedGapCodes = emptySet())) }
+    }
+
+    fun skipGapSuggestion(code: String) {
+        _ui.update { s -> recomputeThaliMetrics(s.copy(skippedGapCodes = s.skippedGapCodes + code)) }
     }
 
     // --- Profile ---

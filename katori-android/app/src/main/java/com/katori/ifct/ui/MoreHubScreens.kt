@@ -245,8 +245,12 @@ fun MoreHubScreen(
         }
     }
 
+    val moreListState = rememberLazyListState()
+    val moreScrolled = moreListState.firstVisibleItemIndex > 0 || moreListState.firstVisibleItemScrollOffset > 12
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = moreListState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 20.dp,
@@ -313,7 +317,8 @@ fun MoreHubScreen(
                                     val left = i * slot + (slot - bw) / 2f
                                     if (pt == null || !pt.hasData) {
                                         val gh = size.height * ghost[i]
-                                        drawRoundRect(p.track, Offset(left, size.height - gh), Size(bw, gh), rad)
+                                        val ghostCol = if (p.isDark) Color(0xFF2E2C29) else p.track
+                                        drawRoundRect(ghostCol, Offset(left, size.height - gh), Size(bw, gh), rad)
                                     } else {
                                         val h = size.height * (pt.kcal.toFloat() / maxK.toFloat()).coerceIn(0.16f, 1f)
                                         val col = if (i == count - 1) p.acc else p.good.copy(alpha = 0.72f)
@@ -547,10 +552,12 @@ fun MoreHubScreen(
             }
         }
 
-        TopScrollFade(
-            modifier = Modifier.align(Alignment.TopCenter),
-            height = statusTop + 16.dp
-        )
+        if (moreScrolled) {
+            TopScrollFade(
+                modifier = Modifier.align(Alignment.TopCenter),
+                height = statusTop + 14.dp
+            )
+        }
     }
 
     // Clean Backup & Sync Modal (triggered from More -> Backup & Sync row)
@@ -860,12 +867,13 @@ private fun BentoTile(
         animationSpec = spring<Float>(dampingRatio = 0.72f, stiffness = 420f),
         label = "bentoScale"
     )
-    val tileBg = if (p.isDark) Color(0xFF181715) else p.tonal1
+    val tileBg = if (p.isDark) Color(0xFF1A1918) else p.tonal1
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .clip(RoundedCornerShape(16.dp))
             .background(tileBg)
+            .border(0.75.dp, p.hairline, RoundedCornerShape(16.dp))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
     ) {
         content()

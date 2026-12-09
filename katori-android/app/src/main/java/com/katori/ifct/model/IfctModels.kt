@@ -257,7 +257,7 @@ object IfctConstants {
 
     val CORE_MICROS = listOf(
         "vita", "thia", "ribf", "nia", "pantac", "vitb6c", "biot", "folsum", "vitc", "vitd", "vite", "vitk",
-        "ca", "mg", "p", "k", "na", "cr", "cu", "fe", "mn", "mo", "se", "zn"
+        "ca", "mg", "p", "k", "cr", "cu", "fe", "mn", "mo", "se", "zn"
     )
 
     val EAA_CODES = listOf("his", "ile", "leu", "lys", "met", "phe", "thr", "trp", "val")
@@ -1304,6 +1304,47 @@ object IfctMath {
         else -> commonNutrientName(code, rawName).substringBefore(" (")
     }
 
+    private val GAP_SCARCITY_WEIGHT = mapOf(
+        "vite" to 2.1, "vitd" to 1.9, "ribf" to 1.7, "nia" to 1.6, "vitb6c" to 1.6,
+        "ca" to 1.55, "zn" to 1.55, "se" to 1.5, "folsum" to 1.45, "fe" to 1.45,
+        "k" to 1.35, "mg" to 1.3, "vita" to 1.3, "thia" to 1.25, "pantac" to 1.25, "vitk" to 1.15
+    )
+
+    private val EVERYDAY_STAPLE_KEYWORDS = listOf(
+        "almond", "sunflower", "pumpkin", "gingelly", "sesame", "ground nut", "peanut", "walnut", "flax", "linseed",
+        "curd", "milk", "paneer", "spinach", "amla", "gooseberry", "guava", "orange", "papaya", "banana",
+        "mushroom", "ragi", "finger millet", "oat", "bengal gram", "green gram", "lentil", "red gram", "black gram",
+        "rajmah", "chickpea", "egg", "chicken", "rohu", "salmon", "sardine", "mackerel", "carrot", "sweet potato",
+        "broccoli", "capsicum", "tomato", "peas", "fenugreek leaves", "coriander leaves", "mint leaves", "drumstick leaves",
+        "dates", "raisin", "jaggery", "wheat", "rice", "bajra", "jowar", "soya"
+    )
+
+    private val OBSCURE_FOOD_KEYWORDS = listOf(
+        "agathi", "gogu", "kovai", "colocasia", "purslane", "chenopodium", "basella", "alternanthera",
+        "amaranth leaves, red", "amaranth leaves, green", "radish leaves", "turnip greens", "knol-khol",
+        "horse gram", "moth bean", "field bean", "ricebean", "soya bean, brown"
+    )
+
+    private fun portionCandidatesForGap(f: FoodItem): List<Int> {
+        val base = realisticServingGrams(f)
+        return when {
+            f.code.startsWith("H") -> listOf(15, 25, 35)
+            f.code.startsWith("C") -> listOf(30, 50, 75)
+            f.code.startsWith("B") -> listOf(30, 45, 60)
+            f.code.startsWith("L") -> listOf(100, 150, 250)
+            f.code.startsWith("E") -> listOf(80, 120, 180)
+            f.code.startsWith("M") -> listOf(50, 100, 150)
+            else -> listOf((base * 0.65).roundToInt().coerceAtLeast(20), base, (base * 1.4).roundToInt().coerceAtMost(200)).distinct()
+        }
+    }
+
+    private fun practicalityMultiplier(f: FoodItem): Double {
+        val n = f.name.lowercase(Locale.US)
+        if (OBSCURE_FOOD_KEYWORDS.any { n.contains(it) }) return 0.56
+        if (EVERYDAY_STAPLE_KEYWORDS.any { n.contains(it) }) return 1.32
+        return 1.0
+    }
+
     fun computeGapSuggestions(
         allFoods: List<FoodItem>,
         thaliCodes: Set<String>,
@@ -1311,7 +1352,8 @@ object IfctMath {
         nutrientsByCode: Map<String, NutrientMeta>,
         profileKey: String,
         dietFilter: String,
-        calBudget: Int
+        calBudget: Int,
+        skippedCodes: Set<String> = emptySet()
     ): Pair<List<Pair<String, Int>>, List<GapSuggestion>> {
         val targetByCode = HashMap<String, Double>(32)
         val remainingDeficit = HashMap<String, Double>(32)
@@ -1355,35 +1397,30 @@ object IfctMath {
         val limitingAaCode = if (dayAas != null && dayAas.first < 90) dayAas.second else null
         val currentRetol = totals["retol"] ?: 0.0
 
-        data class EligibleFood(val food: FoodItem, val servG: Int, val kcal: Int, val family: String, val groupKey: String, val ulPenalty: Double)
+        // Respect remaining calorie headroom without EVER capping/penalizing protein (plant protein digestibility!)
+        val dayTargets = effectiveTargets(profileKey)
+        val consumedKcal = ((totals["enerc"] ?: 0.0) / 4.184).roundToInt()
+        val remainingCalHeadroom = (dayTargets.kcalTarget - consumedKcal).coerceAtLeast(150)
+        val effectiveCalCap = min(calBudget, remainingCalHeadroom.coerceAtLeast(calBudget.coerceAtMost(250)))
+        val protRemaining = (dayTargets.proteinG - (totals["protcnt"] ?: 0.0)).coerceAtLeast(0.0)
+
+        data class EligibleFood(val food: FoodItem, val portions: List<Int>, val family: String, val groupKey: String, val practicality: Double)
         val pool = ArrayList<EligibleFood>()
         for (f in allFoods) {
             if (f.code.startsWith("G") || f.code.startsWith("T") || f.code == "X003") continue
             if (f.code.startsWith("DSLD_") || isTabletSupplement(f)) continue
-            if (f.code in thaliCodes) continue
+            if (f.code in thaliCodes || f.code in skippedCodes) continue
             if (!matchesDietFilter(f.tags, dietFilter)) continue
 
-            // Practical everyday portion sizes (avoid recommending 100g raw leafy greens or oversized oil/nut portions)
-            val baseServ = realisticServingGrams(f)
-            val servG = when {
-                f.code.startsWith("C") -> baseServ.coerceAtMost(50)
-                f.code.startsWith("H") -> baseServ.coerceAtMost(25)
-                f.code.startsWith("B") -> baseServ.coerceAtMost(40)
-                else -> baseServ
+            val validPortions = portionCandidatesForGap(f).filter { g ->
+                val kc = (scaledValue(f, "enerc", g) / 4.184).roundToInt()
+                kc <= effectiveCalCap
             }
-            val kcal = (scaledValue(f, "enerc", servG) / 4.184).roundToInt()
-            if (kcal > calBudget) continue
+            if (validPortions.isEmpty()) continue
 
-            var ulPen = 0.0
-            if (currentRetol + scaledValue(f, "retol", servG) > 3000e-6) ulPen += 2.0
-            for (c in IfctConstants.CORE_MICROS) {
-                if (c == "vita" || c == "folsum") continue
-                val ul = IfctConstants.activeRules.upperLimitsGrams[c] ?: nutrientsByCode[c]?.upperLimit ?: continue
-                if ((totals[c] ?: 0.0) + scaledValue(f, c, servG) > ul) ulPen += 1.5
-            }
             val fam = f.name.substringBefore(",").substringBefore("(").trim().lowercase(Locale.US)
             val grpKey = f.groupName.lowercase(Locale.US).ifBlank { f.code.take(1) }
-            pool.add(EligibleFood(f, servG, kcal, fam, grpKey, ulPen))
+            pool.add(EligibleFood(f, validPortions, fam, grpKey, practicalityMultiplier(f)))
         }
 
         val selected = ArrayList<GapSuggestion>(3)
@@ -1400,80 +1437,96 @@ object IfctMath {
             for (item in pool) {
                 if (item.family in seenFamilies) continue
                 val f = item.food
-                val servG = item.servG
-                val oxaltMg = scaledValue(f, "oxalt", servG) * 1000.0
-                val foodPhyt = scaledValue(f, "phytac", servG)
-                val foodZn = scaledValue(f, "zn", servG)
-                val highPhyZn = foodPhyt > 0.0 && foodZn > 0.0 && ((foodPhyt / MW_PHYTATE) / (foodZn / MW_ZINC) > 15.0)
+                val groupDiversityMult = if (item.groupKey in seenGroups) 0.50 else 1.0
 
-                var score = 0.0
-                var hitsPriorityGap = false
-                val fills = ArrayList<GapFillItem>()
-                val closedMap = HashMap<String, Double>()
-
-                for ((c, defFrac) in workingDeficits) {
-                    if (defFrac <= 0.05) continue
-                    val target = targetByCode[c] ?: continue
-                    val addVal = scaledValue(f, c, servG)
-                    if (addVal <= 0.0) continue
-
-                    val bioMult = when {
-                        c == "ca" && oxaltMg > 150.0 -> 0.35
-                        c == "zn" && highPhyZn -> 0.55
-                        else -> 1.0
+                for (servG in item.portions) {
+                    val kcal = (scaledValue(f, "enerc", servG) / 4.184).roundToInt()
+                    var ulPen = 0.0
+                    if (currentRetol + scaledValue(f, "retol", servG) > 3000e-6) ulPen += 2.5
+                    for (c in IfctConstants.CORE_MICROS) {
+                        if (c == "vita" || c == "folsum") continue
+                        val ul = IfctConstants.activeRules.upperLimitsGrams[c] ?: nutrientsByCode[c]?.upperLimit ?: continue
+                        if ((totals[c] ?: 0.0) + scaledValue(f, c, servG) > ul) ulPen += 1.8
                     }
-                    val closed = min(defFrac, (addVal * bioMult) / target)
-                    if (closed >= 0.08) {
-                        val gapPriority = when {
-                            c in topGapCodes -> 2.4
-                            c in priorityGapCodes -> 1.45
-                            else -> 0.65
+                    if (ulPen >= 2.5) continue
+
+                    val oxaltMg = scaledValue(f, "oxalt", servG) * 1000.0
+                    val foodPhyt = scaledValue(f, "phytac", servG)
+                    val foodZn = scaledValue(f, "zn", servG)
+                    val highPhyZn = foodPhyt > 0.0 && foodZn > 0.0 && ((foodPhyt / MW_PHYTATE) / (foodZn / MW_ZINC) > 15.0)
+
+                    var score = 0.0
+                    var hitsPriorityGap = false
+                    val fills = ArrayList<GapFillItem>()
+                    val closedMap = HashMap<String, Double>()
+
+                    for ((c, defFrac) in workingDeficits) {
+                        if (defFrac <= 0.04) continue
+                        val target = targetByCode[c] ?: continue
+                        val addVal = scaledValue(f, c, servG)
+                        if (addVal <= 0.0) continue
+
+                        val bioMult = when {
+                            c == "ca" && oxaltMg > 150.0 -> 0.35
+                            c == "zn" && highPhyZn -> 0.55
+                            else -> 1.0
                         }
-                        if (c in priorityGapCodes) hitsPriorityGap = true
-                        var weight = (1.0 + defFrac * 2.2) * gapPriority * (if (c in unassayedTraces) 0.30 else 1.0)
-                        if (c == "vitc" && needsVitCSynergy) weight *= 1.35
-                        score += closed * weight
-                        closedMap[c] = closed
-                        val shortName = compactGapNutrientName(c, nutrientsByCode[c]?.name ?: c)
-                        fills.add(GapFillItem(c, shortName, (closed * 100.0).roundToInt()))
+                        val closed = min(defFrac, (addVal * bioMult) / target)
+                        if (closed >= 0.07) {
+                            val scarcity = GAP_SCARCITY_WEIGHT[c] ?: 1.0
+                            val gapPriority = when {
+                                c in topGapCodes -> 2.3
+                                c in priorityGapCodes -> 1.4
+                                else -> 0.65
+                            }
+                            if (c in priorityGapCodes) hitsPriorityGap = true
+                            val urgency = 0.6 + defFrac * defFrac * 3.0
+                            var weight = urgency * scarcity * gapPriority * (if (c in unassayedTraces) 0.28 else 1.0)
+                            if (c == "vitc" && needsVitCSynergy) weight *= 1.35
+                            score += closed * weight
+                            closedMap[c] = closed
+                            val shortName = compactGapNutrientName(c, nutrientsByCode[c]?.name ?: c)
+                            fills.add(GapFillItem(c, shortName, (closed * 100.0).roundToInt()))
+                        }
                     }
-                }
 
-                if (fills.isEmpty()) continue
-                // Strongly prefer foods that actually close one of the user's top shown deficits
-                if (!hitsPriorityGap) score *= 0.45
+                    if (fills.isEmpty()) continue
+                    if (!hitsPriorityGap) score *= 0.42
 
-                // Fiber bonus when fiber is low
-                if (fibDeficit > 0.25) {
-                    val addFib = scaledValue(f, "fibtg", servG)
-                    if (addFib >= 2.0) score += (min(fibDeficit, addFib / fibTarget) * 0.20)
-                }
-
-                // FAO 2013 Protein Complementation bonus when day has a limiting amino acid
-                if (limitingAaCode != null) {
-                    val fProt = scaledValue(f, "protcnt", servG)
-                    val fLimAa = scaledValue(f, limitingAaCode, servG)
-                    if (fProt >= 4.0 && fLimAa > 0.0) {
-                        val densityMgPerG = (fLimAa * 1000.0) / fProt
-                        if (densityMgPerG >= 40.0) score += 0.20
+                    // Gentle bonus if still below protein or fiber target (never penalize extra protein!)
+                    if (protRemaining > 8.0) {
+                        val addProt = scaledValue(f, "protcnt", servG)
+                        if (addProt >= 4.0) score += (min(1.0, addProt / protRemaining) * 0.22)
                     }
-                }
+                    if (fibDeficit > 0.25) {
+                        val addFib = scaledValue(f, "fibtg", servG)
+                        if (addFib >= 2.0) score += (min(fibDeficit, addFib / fibTarget) * 0.18)
+                    }
 
-                // Enforce food-group diversity (don't stack 2 leafy greens or 2 raw legumes together)
-                val groupDiversityMult = if (item.groupKey in seenGroups) 0.52 else 1.0
-                val calEfficiency = 1.0 + (1.0 - (item.kcal.toDouble() / calBudget.coerceAtLeast(150).toDouble()).coerceIn(0.0, 1.0)) * 0.14
-                val finalScore = (score * calEfficiency * groupDiversityMult) - item.ulPenalty
+                    // FAO 2013 Protein Complementation bonus when day has a limiting amino acid
+                    if (limitingAaCode != null) {
+                        val fProt = scaledValue(f, "protcnt", servG)
+                        val fLimAa = scaledValue(f, limitingAaCode, servG)
+                        if (fProt >= 4.0 && fLimAa > 0.0) {
+                            val densityMgPerG = (fLimAa * 1000.0) / fProt
+                            if (densityMgPerG >= 40.0) score += 0.20
+                        }
+                    }
 
-                if (finalScore > 0.18 && (bestSug == null || finalScore > bestSug.score)) {
-                    // Show closed top-deficit nutrients first so the green line directly matches LOWEST TODAY
-                    fills.sortWith(
-                        compareByDescending<GapFillItem> { it.code in topGapCodes }
-                            .thenByDescending { it.closedPct }
-                    )
-                    bestSug = GapSuggestion(f, servG, item.kcal, finalScore, fills.take(3))
-                    bestFam = item.family
-                    bestGrp = item.groupKey
-                    bestClosedMap = closedMap
+                    // Calorie-efficiency curve favors smaller exact-fit portions when they close nearly the same gap
+                    val calEfficiency = 1.0 / (1.0 + (kcal.toDouble() / effectiveCalCap.coerceAtLeast(150).toDouble()) * 0.35)
+                    val finalScore = (score * calEfficiency * groupDiversityMult * item.practicality) - ulPen
+
+                    if (finalScore > 0.18 && (bestSug == null || finalScore > bestSug.score)) {
+                        fills.sortWith(
+                            compareByDescending<GapFillItem> { it.code in topGapCodes }
+                                .thenByDescending { it.closedPct }
+                        )
+                        bestSug = GapSuggestion(f, servG, kcal, finalScore, fills.take(3))
+                        bestFam = item.family
+                        bestGrp = item.groupKey
+                        bestClosedMap = closedMap
+                    }
                 }
             }
 
