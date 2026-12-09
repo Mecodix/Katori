@@ -993,7 +993,7 @@ fun ExploreScreen(
                 Spacer(Modifier.height(14.dp))
                 MacroHairlineStrip(animExpProt.toDouble(), pPct, animExpCarb.toDouble(), cPct, animExpFat.toDouble(), fPct)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(18.dp))
         }
 
         item(key = "exp_tabs") {
@@ -1035,7 +1035,7 @@ fun ExploreScreen(
                             modifier = Modifier.padding(horizontal = 20.dp)
                         )
                     } else {
-                        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.5f))
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.75.dp, color = p.sep)
                         standouts.forEachIndexed { idx, (meta, v, _) ->
                             Box(
                                 modifier = Modifier
@@ -1053,7 +1053,7 @@ fun ExploreScreen(
                                 )
                             }
                             if (idx < standouts.lastIndex) {
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.45f))
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = p.sep)
                             }
                         }
                     }
@@ -1335,7 +1335,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                             .graphicsLayer { rotationZ = chevronRot }
                     )
                 }
-                HorizontalDivider(thickness = 0.5.dp, color = p.sep.copy(alpha = 0.65f))
+                HorizontalDivider(thickness = 0.75.dp, color = p.sep)
             }
         }
 
@@ -1368,8 +1368,8 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                     }
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = if (isLast) 0.dp else 20.dp),
-                        thickness = 0.5.dp,
-                        color = if (isLast) p.sep.copy(alpha = 0.65f) else p.sep.copy(alpha = 0.45f)
+                        thickness = if (isLast) 0.75.dp else 0.6.dp,
+                        color = p.sep
                     )
                 }
             }
