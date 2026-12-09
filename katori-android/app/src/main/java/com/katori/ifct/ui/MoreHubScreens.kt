@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -466,38 +467,44 @@ fun MoreHubScreen(
                     }
                 }
                 Spacer(Modifier.height(22.dp))
-                HorizontalDivider(thickness = 0.75.dp, color = p.sep)
             }
 
-            // 2. ULTRA-COMPACT 48DP UTILITY ROWS (Zero bottom card clutter!)
+            // 2. GROUPED SETTINGS SURFACE (Calm tonal card with soft inset hairlines)
             item(key = "more_utils") {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(p.tonal1)
+                        .border(0.75.dp, p.hairline.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                ) {
                     SlimUtilityRow(
                         title = "Daily Targets",
-                        value = "${String.format(Locale.US, "%,d", targets.kcalTarget)} kcal  ${targets.proteinG.roundToInt()}g P  ${IfctConstants.rdaStandardMeta(ui.rdaStandard).key.uppercase(Locale.US)}",
+                        subtitle = "${String.format(Locale.US, "%,d", targets.kcalTarget)} kcal, ${targets.proteinG.roundToInt()}g P, ${IfctConstants.rdaStandardMeta(ui.rdaStandard).key.uppercase(Locale.US)}",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.openSubRoute(SubRoute.PROFILE)
                         }
                     )
-                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.5f))
                     SlimUtilityRow(
                         title = "Appearance",
-                        value = "$modeName  $accentName",
+                        value = "$modeName, $accentName",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.toggleAppearanceSheet(true)
                         }
                     )
-                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.5f))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .heightIn(min = 56.dp)
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.toggleHideZeros()
-                            },
+                            }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -509,6 +516,7 @@ fun MoreHubScreen(
                                 fontSize = 14.sp,
                                 color = p.ink
                             )
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "Only show present nutrients in breakdown",
                                 fontFamily = KatoriFonts.Manrope,
@@ -526,35 +534,34 @@ fun MoreHubScreen(
                                 checkedThumbColor = p.accInk,
                                 checkedTrackColor = p.acc,
                                 uncheckedThumbColor = p.inkDim,
-                                uncheckedTrackColor = p.tonal1,
+                                uncheckedTrackColor = p.tonal2,
                                 uncheckedBorderColor = p.hairline
                             )
                         )
                     }
-                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.5f))
                     SlimUtilityRow(
                         title = "Backup & Sync",
-                        value = when {
+                        subtitle = when {
                             ui.isSyncingDrive -> "Syncing…"
-                            ui.driveAutoBackupEnabled && !ui.driveLastSynced.isNullOrBlank() -> "Drive  ${ui.driveLastSynced}"
-                            ui.driveAutoBackupEnabled -> "Drive Auto"
-                            else -> "Local JSON"
+                            ui.driveAutoBackupEnabled && !ui.driveLastSynced.isNullOrBlank() -> "Google Drive, ${ui.driveLastSynced}"
+                            ui.driveAutoBackupEnabled -> "Google Drive Auto-Backup"
+                            else -> "Local JSON backup"
                         },
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showBackupModal = true
                         }
                     )
-                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.5f))
                     SlimUtilityRow(
                         title = "Databases & Guidelines",
-                        value = "${String.format(Locale.US, "%,d", offlineTotal)} offline  v${ui.rulesVersion}",
+                        subtitle = "${String.format(Locale.US, "%,d", offlineTotal)} offline foods, v${ui.rulesVersion}",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showDbModal = true
                         }
                     )
-                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
                 }
             }
         }
@@ -781,19 +788,6 @@ fun MoreHubScreen(
     // Clean Databases & Guidelines Modal (triggered from slim utility row)
     if (showDbModal) {
         val dbSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val dbScope = rememberCoroutineScope()
-        var dbDismissing by remember { mutableStateOf(false) }
-        fun closeDbSheet() {
-            if (dbDismissing) return
-            dbDismissing = true
-            dbScope.launch {
-                try {
-                    dbSheetState.hide()
-                } finally {
-                    showDbModal = false
-                }
-            }
-        }
         ModalBottomSheet(
             onDismissRequest = { showDbModal = false },
             sheetState = dbSheetState,
@@ -809,16 +803,13 @@ fun MoreHubScreen(
                     .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Databases & Guidelines", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
-                    TextButton(onClick = { closeDbSheet() }) {
-                        Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
-                    }
-                }
+                Text(
+                    text = "Databases & Guidelines",
+                    fontFamily = KatoriFonts.Signature,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 22.sp,
+                    color = p.ink
+                )
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val sources = listOf(
                         Triple("Clinical Guidelines", "ICMR-NIN 2024, FAO, EFSA (v${ui.rulesVersion})", "RULES_SYNC"),
@@ -938,36 +929,57 @@ private fun BentoTile(
     }
 }
 
-/** Slim 50dp single-line utility row on the unified #0F0F0E canvas. */
+/** Spacious 56dp utility row with optional subtitle inside the grouped More settings card. */
 @Composable
 private fun SlimUtilityRow(
     title: String,
-    value: String,
+    value: String = "",
+    subtitle: String? = null,
     onClick: () -> Unit
 ) {
     val p = LocalKatoriPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .clickable(onClick = onClick),
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            fontFamily = KatoriFonts.Manrope,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = p.ink
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
-                text = value,
-                style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 13.5.sp, fontFeatureSettings = "tnum", color = p.inkDim),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                text = title,
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                color = p.ink
             )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = TextStyle(
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.5.sp,
+                        fontFeatureSettings = "tnum",
+                        color = p.inkDim
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (value.isNotEmpty()) {
+                Text(
+                    text = value,
+                    style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 13.sp, fontFeatureSettings = "tnum", color = p.inkSub),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Icon(Icons.Rounded.ChevronRight, null, tint = p.inkDim, modifier = Modifier.size(18.dp))
         }
     }

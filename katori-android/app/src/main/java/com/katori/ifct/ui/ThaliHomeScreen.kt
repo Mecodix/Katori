@@ -176,7 +176,7 @@ fun ThaliHomeScreen(
                 indication = null
             ) { focusManager.clearFocus() },
         contentPadding = PaddingValues(
-            top = 12.dp,
+            top = 18.dp,
             bottom = bottomPadding.calculateBottomPadding() + 144.dp
         )
     ) {
@@ -236,15 +236,22 @@ fun ThaliHomeScreen(
                     )
                 }
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(16.dp))
 
                 MacroHairlineStrip(animProt.toDouble(), pPct, animCarb.toDouble(), cPct, animFat.toDouble(), fPct)
 
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(24.dp))
 
-                // 2. UNIFIED-CANVAS MICRONUTRIENTS + EXPANDABLE "CLOSE YOUR GAPS" (ZERO CARD BOXES)
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // Micronutrients 12/24 (50%) -> Tap opens Full Breakdown
+                // 2. GROUPED TONAL SURFACE: MICRONUTRIENTS + EXPANDABLE "CLOSE YOUR GAPS"
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(p.tonal1)
+                        .border(0.75.dp, p.hairline.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                        .padding(horizontal = 16.dp)
+                ) {
+                    // Micronutrients 12/23 (50%) -> Tap opens Full Breakdown
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -253,7 +260,7 @@ fun ThaliHomeScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.openSubRoute(SubRoute.THALI_DETAIL)
                             }
-                            .padding(vertical = 18.dp),
+                            .padding(vertical = 15.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Row(
@@ -407,7 +414,7 @@ fun ThaliHomeScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(28.dp))
         }
 
         // 3. LOGGED FOODS LEDGER HEADER
