@@ -1420,7 +1420,7 @@ fun NutrientMetricRow(
                 }
                 Spacer(Modifier.height(2.dp))
                 val tightSpace = SpanStyle(fontFamily = KatoriFonts.Manrope, fontSize = 10.sp, letterSpacing = 0.sp)
-                val slashStyle = SpanStyle(fontFamily = KatoriFonts.Manrope, fontSize = 12.sp, color = p.inkDim.copy(alpha = 0.75f), letterSpacing = 0.sp)
+                val slashStyle = SpanStyle(fontFamily = KatoriFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim.copy(alpha = 0.75f), letterSpacing = 0.sp)
                 val annotatedAmount = buildAnnotatedString {
                     if (isUnassayed) {
                         withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal)) {
@@ -1431,7 +1431,7 @@ fun NutrientMetricRow(
                             append(fmt.value)
                         }
                         withStyle(tightSpace) { append(" ") }
-                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkSub, fontWeight = FontWeight.Medium, fontSize = 12.sp)) {
+                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkSub, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)) {
                             append(fmt.unit)
                         }
                     }
@@ -1445,17 +1445,17 @@ fun NutrientMetricRow(
                         }
                         if (tParts.size > 1) {
                             withStyle(tightSpace) { append(" ") }
-                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.sp)) {
+                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.5.sp)) {
                                 append(if (isMacro) tParts[1] else "${tParts[1]} RDA")
                             }
                         } else if (!isMacro) {
-                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.sp)) {
+                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.5.sp)) {
                                 append(" RDA")
                             }
                         }
                     }
                     if (!rda?.ulStr.isNullOrEmpty() && (rda?.overUl == true || rda?.nearUl == true)) {
-                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = if (rda?.overUl == true) p.danger else p.warn, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)) {
+                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = if (rda?.overUl == true) p.danger else p.warn, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)) {
                             append("  UL ${rda?.ulStr}")
                         }
                     }

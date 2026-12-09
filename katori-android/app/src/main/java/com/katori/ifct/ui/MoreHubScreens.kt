@@ -510,7 +510,7 @@ fun MoreHubScreen(
                             Text(
                                 text = "Only show present nutrients in breakdown",
                                 fontFamily = KatoriFonts.Manrope,
-                                fontSize = 12.sp,
+                                fontSize = 12.5.sp,
                                 color = p.inkDim
                             )
                         }
@@ -766,14 +766,33 @@ fun MoreHubScreen(
 
     // Clean Databases & Guidelines Modal (triggered from slim utility row)
     if (showDbModal) {
-        AlertDialog(
+        val dbSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
             onDismissRequest = { showDbModal = false },
+            sheetState = dbSheetState,
             containerColor = p.tonal1,
-            titleContentColor = p.ink,
-            title = {
-                Text("Databases & Guidelines", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
-            },
-            text = {
+            contentColor = p.ink,
+            scrimColor = Color.Black.copy(alpha = 0.56f),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            dragHandle = { BottomSheetDefaults.DragHandle(color = p.inkDim.copy(alpha = 0.35f)) }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Databases & Guidelines", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
+                    TextButton(onClick = { showDbModal = false }) {
+                        Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                    }
+                }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     val sources = listOf(
                         Triple("Clinical Guidelines", "ICMR-NIN 2024, FAO, EFSA (v${ui.rulesVersion})", "RULES_SYNC"),
@@ -827,13 +846,8 @@ fun MoreHubScreen(
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showDbModal = false }) {
-                    Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
-                }
             }
-        )
+        }
     }
 
     if (showRepoDialog) {
@@ -2838,7 +2852,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                                     Text(
                                                                         text = pals[idx],
                                                                         fontFamily = KatoriFonts.Mono,
-                                                                        fontSize = 12.sp,
+                                                                        fontSize = 12.5.sp,
                                                                         letterSpacing = (-0.3).sp,
                                                                         color = if (sel) p.acc else p.inkDim
                                                                     )

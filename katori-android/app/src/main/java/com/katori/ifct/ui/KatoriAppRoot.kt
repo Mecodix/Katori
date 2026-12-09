@@ -578,7 +578,7 @@ private fun LogDateHeaderBar(ui: KatoriUiState, vm: KatoriViewModel) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable {
                         focusManager.clearFocus()
@@ -607,7 +607,7 @@ private fun LogDateHeaderBar(ui: KatoriUiState, vm: KatoriViewModel) {
             )
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable {
                         focusManager.clearFocus()
@@ -736,7 +736,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
 
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .clickable(enabled = !ui.isLookingUpBarcode) { onScanBarcode() },
                 contentAlignment = Alignment.Center
@@ -751,7 +751,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
                 Box {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .clickable { showDietMenu = true },
                         contentAlignment = Alignment.Center
@@ -803,7 +803,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
                     Spacer(Modifier.width(4.dp))
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .clickable { vm.setSearchQuery("") },
                         contentAlignment = Alignment.Center

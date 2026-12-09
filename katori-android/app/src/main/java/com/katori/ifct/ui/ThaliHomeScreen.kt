@@ -238,8 +238,7 @@ fun ThaliHomeScreen(
 
                 MacroHairlineStrip(animProt.toDouble(), pPct, animCarb.toDouble(), cPct, animFat.toDouble(), fPct)
 
-                Spacer(Modifier.height(24.dp))
-                HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                Spacer(Modifier.height(22.dp))
 
                 // 2. UNIFIED-CANVAS MICRONUTRIENTS + EXPANDABLE "CLOSE YOUR GAPS" (ZERO CARD BOXES)
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -327,7 +326,7 @@ fun ThaliHomeScreen(
 
                     // Directly linked Expandable "Close Your Gaps" Drawer on unified canvas
                     if (ui.topDeficits.isNotEmpty()) {
-                        HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                        Spacer(Modifier.height(6.dp))
                         val chevronRot: Float by animateFloatAsState(
                             targetValue = if (ui.gapsExpanded) 180f else 0f,
                             animationSpec = tween(200),
@@ -404,10 +403,9 @@ fun ThaliHomeScreen(
                             )
                         }
                     }
-                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
         }
 
         // 3. LOGGED FOODS LEDGER HEADER
@@ -465,7 +463,7 @@ fun ThaliHomeScreen(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.75.dp, color = p.sep)
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.65f))
             }
         }
 
@@ -755,7 +753,7 @@ fun InlineQuantityStepper(
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(36.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable {
                     focusManager.clearFocus()
@@ -841,7 +839,7 @@ fun InlineQuantityStepper(
 
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(36.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .clickable {
                     focusManager.clearFocus()
@@ -986,7 +984,7 @@ private fun ThaliLedgerRow(
             )
         }
         if (showDivider) {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = p.sep)
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.5.dp, color = p.sep.copy(alpha = 0.65f))
         }
     }
 }
@@ -1074,7 +1072,7 @@ private fun CloseYourGapsInlineContent(
                 color = p.inkDim
             )
         } else {
-            HorizontalDivider(thickness = 0.6.dp, color = p.sep)
+            HorizontalDivider(thickness = 0.5.dp, color = p.sep.copy(alpha = 0.65f))
             val quickAddBg = if (p.isDark) Color(0xFF242220) else p.tonal2
             ui.gapSuggestions.forEachIndexed { idx, sug ->
                 Row(
@@ -1134,7 +1132,7 @@ private fun CloseYourGapsInlineContent(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .clickable { onSkipFood(sug) },
                             contentAlignment = Alignment.Center
@@ -1165,7 +1163,7 @@ private fun CloseYourGapsInlineContent(
                     }
                 }
                 if (idx < ui.gapSuggestions.lastIndex) {
-                    HorizontalDivider(thickness = 0.6.dp, color = p.sep)
+                    HorizontalDivider(thickness = 0.5.dp, color = p.sep.copy(alpha = 0.65f))
                 }
             }
             if (ui.gapDiet == "veg" && ui.topDeficits.any { it.first == "vitd" }) {
