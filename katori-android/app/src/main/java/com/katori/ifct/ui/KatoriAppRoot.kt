@@ -325,43 +325,6 @@ fun KatoriAppRoot(
                             }
                         }
 
-                        // Smooth Spotlight-style Search Overlay with Critically-Damped Spring Physics
-                        val searchOverlayVisible = ui.searchExpanded && ui.subRoute == SubRoute.NONE
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = searchOverlayVisible,
-                            enter = fadeIn(tween(220, easing = KatoriEasing)),
-                            exit = fadeOut(tween(250, easing = FastOutSlowInEasing)),
-                            modifier = Modifier.fillMaxSize().zIndex(9f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.56f))
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) {
-                                        focusManager.clearFocus()
-                                        vm.setSearchExpanded(false)
-                                    }
-                            )
-                        }
-
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = searchOverlayVisible,
-                            enter = fadeIn(tween(210, easing = KatoriEasing)) +
-                                slideInVertically(spring(dampingRatio = 0.84f, stiffness = 420f)) { -36 } +
-                                scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f)),
-                            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
-                                slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { -56 } +
-                                scaleOut(targetScale = 0.94f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
-                            modifier = Modifier.fillMaxWidth().zIndex(10f)
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                ActiveSearchOverlayBar(ui = ui, vm = vm, onScanBarcode = launchBarcodeScan)
-                                FloatingSearchDropdown(ui = ui, vm = vm)
-                            }
-                        }
                     }
 
                     // Bottom soft gradient fade + Sleek Micro-Animated Floating Dock
@@ -420,6 +383,44 @@ fun KatoriAppRoot(
                                 SubRoute.RECIPES -> RecipeBuilderScreen(ui, vm)
                                 SubRoute.NONE -> Unit
                             }
+                        }
+                    }
+
+                    // Smooth Spotlight-style Search Overlay (works over Layer 0 AND over Recipe Builder in ingredient-picker mode)
+                    val searchOverlayVisible = ui.searchExpanded && (ui.subRoute == SubRoute.NONE || ui.recipePickerMode)
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = searchOverlayVisible,
+                        enter = fadeIn(tween(220, easing = KatoriEasing)),
+                        exit = fadeOut(tween(250, easing = FastOutSlowInEasing)),
+                        modifier = Modifier.fillMaxSize().zIndex(20f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.56f))
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    focusManager.clearFocus()
+                                    vm.setSearchExpanded(false)
+                                }
+                        )
+                    }
+
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = searchOverlayVisible,
+                        enter = fadeIn(tween(210, easing = KatoriEasing)) +
+                            slideInVertically(spring(dampingRatio = 0.84f, stiffness = 420f)) { -36 } +
+                            scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f)),
+                        exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                            slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { -56 } +
+                            scaleOut(targetScale = 0.94f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
+                        modifier = Modifier.fillMaxWidth().zIndex(21f)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ActiveSearchOverlayBar(ui = ui, vm = vm, onScanBarcode = launchBarcodeScan)
+                            FloatingSearchDropdown(ui = ui, vm = vm)
                         }
                     }
 
@@ -675,7 +676,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (ui.searchQuery.isEmpty()) {
                     Text(
-                        text = "Search foods or recipes…",
+                        text = if (ui.recipePickerMode) "Search or scan ingredient…" else "Search foods or recipes…",
                         fontFamily = KatoriFonts.Manrope,
                         fontSize = 14.sp,
                         color = p.inkDim,
@@ -1034,7 +1035,10 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                         .fillMaxWidth()
                                         .clickable {
                                             focusManager.clearFocus()
-                                            if (ui.searchSource != "packaged") vm.openFoodInExplore(food.code)
+                                            if (ui.recipePickerMode) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                vm.pickRecipeIngredient(food)
+                                            } else if (ui.searchSource != "packaged") vm.openFoodInExplore(food.code)
                                             else vm.openOnlineFoodInExplore(food)
                                         }
                                         .padding(horizontal = 14.dp, vertical = 11.dp),
@@ -1062,7 +1066,10 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                         active = true,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            if (ui.searchSource != "packaged") vm.addToThali(food.code, servG)
+                                            if (ui.recipePickerMode) {
+                                                focusManager.clearFocus()
+                                                vm.pickRecipeIngredient(food)
+                                            } else if (ui.searchSource != "packaged") vm.addToThali(food.code, servG)
                                             else vm.addOnlineFoodToThali(food, servG)
                                         },
                                         modifier = Modifier.height(28.dp)
@@ -1114,7 +1121,10 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             .fillMaxWidth()
                                             .clickable {
                                                 focusManager.clearFocus()
-                                                vm.openOnlineFoodInExplore(food)
+                                                if (ui.recipePickerMode) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    vm.pickRecipeIngredient(food)
+                                                } else vm.openOnlineFoodInExplore(food)
                                             }
                                             .padding(horizontal = 14.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1132,7 +1142,10 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             active = true,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                vm.addOnlineFoodToThali(food, servG)
+                                                if (ui.recipePickerMode) {
+                                                    focusManager.clearFocus()
+                                                    vm.pickRecipeIngredient(food)
+                                                } else vm.addOnlineFoodToThali(food, servG)
                                             },
                                             modifier = Modifier.height(28.dp)
                                         ) {

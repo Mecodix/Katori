@@ -750,7 +750,6 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
     var servingsText by remember { mutableStateOf("1") }
     var cookedWeightText by remember { mutableStateOf("") }
     var cookingMethod by remember { mutableStateOf(CookingMethod.CURRY_PRESSURE) }
-    var ingQuery by remember { mutableStateOf("") }
     val ingredients = remember { mutableStateListOf<Pair<FoodItem, Int>>() }
 
     fun resetEditor() {
@@ -759,8 +758,19 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
         servingsText = "1"
         cookedWeightText = ""
         cookingMethod = CookingMethod.CURRY_PRESSURE
-        ingQuery = ""
         ingredients.clear()
+    }
+
+    LaunchedEffect(ui.pendingRecipeIngredient) {
+        val picked = ui.pendingRecipeIngredient ?: return@LaunchedEffect
+        val defG = IfctMath.realisticServingGrams(picked)
+        val existing = ingredients.indexOfFirst { it.first.code == picked.code }
+        if (existing >= 0) {
+            ingredients[existing] = picked to (ingredients[existing].second + defG).coerceAtMost(2000)
+        } else {
+            ingredients.add(picked to defG)
+        }
+        vm.consumePendingRecipeIngredient()
     }
 
     fun openRecipeForEdit(item: FoodItem) {
@@ -791,32 +801,10 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
         showEditor = true
     }
 
-    BackHandler(enabled = showEditor) {
+    BackHandler(enabled = showEditor && !ui.searchExpanded) {
         focusManager.clearFocus()
         showEditor = false
         resetEditor()
-    }
-
-    // Async debounced ingredient search across all offline foods (zero main-thread lag)
-    var searchMatches by remember { mutableStateOf<List<FoodItem>>(emptyList()) }
-    var displayedMatches by remember { mutableStateOf<List<FoodItem>>(emptyList()) }
-    LaunchedEffect(ingQuery, ui.allFoods, ui.indbRecipes, ui.usdaFoods) {
-        val q = ingQuery.trim().lowercase(Locale.US)
-        if (q.length < 2) {
-            searchMatches = emptyList()
-            return@LaunchedEffect
-        }
-        delay(110)
-        val results = withContext(Dispatchers.Default) {
-            val pool = sequence {
-                yieldAll(ui.allFoods)
-                yieldAll(ui.indbRecipes)
-                yieldAll(ui.usdaFoods)
-            }.distinctBy { it.code }
-            IfctMath.rankFoodsByQuery(pool, q, limit = 12)
-        }
-        searchMatches = results
-        if (results.isNotEmpty()) displayedMatches = results
     }
 
     Column(
@@ -1122,7 +1110,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 
                             Spacer(Modifier.height(16.dp))
 
-                            // Inline Ingredient Search
+                            // Ingredients Header + Direct Main Search Trigger
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1131,119 +1119,48 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Text("INGREDIENTS", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp, color = p.inkDim)
                                 if (ingredients.isNotEmpty()) {
                                     Text(
-                                        text = "${ingredients.size} added   ${rawTotalGrams}g raw",
+                                        text = "${ingredients.size} added, ${rawTotalGrams}g raw",
                                         style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum", color = p.inkDim)
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(7.dp))
+                            Spacer(Modifier.height(8.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(46.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (ingQuery.isNotEmpty()) p.tonal2 else p.tonal1)
-                                    .border(1.dp, if (ingQuery.isNotEmpty()) p.ink.copy(alpha = 0.14f) else p.hairline, RoundedCornerShape(50))
-                                    .padding(start = 16.dp, end = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Rounded.Search, null, tint = if (ingQuery.isNotEmpty()) p.acc else p.inkDim, modifier = Modifier.size(19.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                    if (ingQuery.isEmpty()) {
-                                        Text("Search any food (toor dal, palak, ghee…)", fontFamily = KatoriFonts.Manrope, fontSize = 14.sp, color = p.inkDim.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    .background(p.tonal1)
+                                    .border(1.dp, p.hairline, RoundedCornerShape(50))
+                                    .clickable {
+                                        focusManager.clearFocus()
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.openRecipeIngredientPicker()
                                     }
-                                    BasicTextField(
-                                        value = ingQuery,
-                                        onValueChange = { ingQuery = it },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                                        cursorBrush = SolidColor(p.acc),
-                                        textStyle = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = p.ink),
-                                        modifier = Modifier.fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Add, null, tint = p.acc, modifier = Modifier.size(19.dp))
+                                    Text(
+                                        text = "Add Ingredient",
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        color = p.ink
                                     )
                                 }
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = ingQuery.isNotEmpty(),
-                                    enter = fadeIn(tween(160, easing = KatoriEasing)) + expandHorizontally(tween(180, easing = KatoriEasing)) + scaleIn(initialScale = 0.75f, animationSpec = tween(180, easing = KatoriEasing)),
-                                    exit = fadeOut(tween(120)) + shrinkHorizontally(tween(160, easing = KatoriEasing)) + scaleOut(targetScale = 0.75f, animationSpec = tween(140))
-                                ) {
-                                    Box(
-                                        modifier = Modifier.size(30.dp).clip(CircleShape).clickable { ingQuery = "" },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Rounded.Close, "Clear", tint = p.inkSub, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-
-                            val dropdownScroll = rememberScrollState()
-                            LaunchedEffect(searchMatches) {
-                                if (searchMatches.isNotEmpty()) dropdownScroll.scrollTo(0)
-                            }
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = searchMatches.isNotEmpty(),
-                                enter = fadeIn(tween(190, easing = FastOutSlowInEasing)) +
-                                    expandVertically(tween(220, easing = FastOutSlowInEasing), expandFrom = Alignment.Top),
-                                exit = fadeOut(tween(150, easing = FastOutSlowInEasing)) +
-                                    shrinkVertically(tween(190, easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp)
-                                        .heightIn(max = 264.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(p.tonal1)
-                                        .border(1.dp, p.hairline, RoundedCornerShape(16.dp))
-                                        .verticalScroll(dropdownScroll)
-                                ) {
-                                    val shown = if (searchMatches.isNotEmpty()) searchMatches else displayedMatches
-                                    shown.forEachIndexed { idx, f ->
-                                        val defG = IfctMath.realisticServingGrams(f)
-                                        val kc = (IfctMath.effectiveEnergyKjPer100(f) / 4.184).roundToInt()
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    val existing = ingredients.indexOfFirst { it.first.code == f.code }
-                                                    if (existing >= 0) {
-                                                        ingredients[existing] = f to (ingredients[existing].second + defG).coerceAtMost(2000)
-                                                    } else {
-                                                        ingredients.add(f to defG)
-                                                    }
-                                                    ingQuery = ""
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                                Text(
-                                                    text = f.name,
-                                                    fontFamily = KatoriFonts.Manrope,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 14.sp,
-                                                    lineHeight = 18.sp,
-                                                    color = p.ink,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Spacer(Modifier.height(3.dp))
-                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    DatabaseSourceBadge(IfctMath.databaseBadgeLabel(f))
-                                                    FoodMetaText(items = listOf("$kc kcal/100g", "${defG}g"), fontSize = 12.5.sp)
-                                                }
-                                            }
-                                            Icon(Icons.Rounded.Add, "Add ingredient", tint = p.acc, modifier = Modifier.size(18.dp))
-                                        }
-                                        if (idx < shown.lastIndex) {
-                                            HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp), thickness = 0.6.dp, color = p.sep)
-                                        }
-                                    }
-                                }
+                                Text(
+                                    text = "Search or scan",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.5.sp,
+                                    color = p.inkDim
+                                )
                             }
                             Spacer(Modifier.height(8.dp))
                         }

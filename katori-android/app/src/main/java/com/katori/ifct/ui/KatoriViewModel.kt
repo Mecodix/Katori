@@ -99,6 +99,8 @@ data class KatoriUiState(
     // Search Dropdown (Offline IFCT + Live USDA + Live Packaged India)
     val searchQuery: String = "",
     val searchExpanded: Boolean = false,
+    val recipePickerMode: Boolean = false,
+    val pendingRecipeIngredient: FoodItem? = null,
     val searchDietFilter: String = "all",
     val searchSource: String = "all",
     val cachedOnlineFoods: List<FoodItem> = emptyList(),
@@ -597,7 +599,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     fun navigateBack(): Boolean {
         val cur = _ui.value
         if (cur.searchExpanded) {
-            _ui.update { it.copy(searchExpanded = false) }
+            _ui.update { it.copy(searchExpanded = false, recipePickerMode = false) }
             return true
         }
         if (cur.showAppearanceSheet) {
@@ -822,14 +824,26 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (_ui.value.isLookingUpBarcode) return
-        _ui.update { it.copy(isLookingUpBarcode = true, searchExpanded = false) }
+        val pickForRecipe = _ui.value.recipePickerMode
+        _ui.update { it.copy(isLookingUpBarcode = true, searchExpanded = false, recipePickerMode = false) }
         viewModelScope.launch {
             try {
                 val found = OnlineFoodSearchService.lookupBarcode(clean)
                 if (found != null) {
                     ensureOnlineFoodCached(found)
-                    _ui.update { it.copy(isLookingUpBarcode = false, snackMessage = "Found ${found.name}", snackHasUndo = false) }
-                    openFoodInExplore(found.code)
+                    if (pickForRecipe) {
+                        _ui.update {
+                            it.copy(
+                                isLookingUpBarcode = false,
+                                pendingRecipeIngredient = found,
+                                snackMessage = "Added ${found.name}",
+                                snackHasUndo = false
+                            )
+                        }
+                    } else {
+                        _ui.update { it.copy(isLookingUpBarcode = false, snackMessage = "Found ${found.name}", snackHasUndo = false) }
+                        openFoodInExplore(found.code)
+                    }
                 } else {
                     _ui.update { it.copy(isLookingUpBarcode = false, snackMessage = "Barcode $clean not found in Open Food Facts", snackHasUndo = false) }
                 }
@@ -845,7 +859,43 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setSearchExpanded(expanded: Boolean) {
-        _ui.update { it.copy(searchExpanded = expanded) }
+        _ui.update { it.copy(searchExpanded = expanded, recipePickerMode = if (expanded) it.recipePickerMode else false) }
+    }
+
+    fun openRecipeIngredientPicker() {
+        onlineSearchJob?.cancel()
+        _ui.update {
+            it.copy(
+                searchQuery = "",
+                searchExpanded = true,
+                recipePickerMode = true,
+                onlineResults = emptyList(),
+                isSearchingOnline = false,
+                onlineError = null
+            )
+        }
+    }
+
+    fun pickRecipeIngredient(food: FoodItem) {
+        if (!_ui.value.foodsByCode.containsKey(food.code)) {
+            ensureOnlineFoodCached(food)
+        }
+        onlineSearchJob?.cancel()
+        _ui.update {
+            it.copy(
+                pendingRecipeIngredient = food,
+                searchExpanded = false,
+                recipePickerMode = false,
+                searchQuery = "",
+                onlineResults = emptyList(),
+                isSearchingOnline = false,
+                onlineError = null
+            )
+        }
+    }
+
+    fun consumePendingRecipeIngredient() {
+        _ui.update { it.copy(pendingRecipeIngredient = null) }
     }
 
     fun setSearchDietFilter(diet: String) {
@@ -854,7 +904,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearSearch() {
         onlineSearchJob?.cancel()
-        _ui.update { it.copy(searchQuery = "", searchExpanded = false, onlineResults = emptyList(), isSearchingOnline = false, onlineError = null) }
+        _ui.update { it.copy(searchQuery = "", searchExpanded = false, recipePickerMode = false, onlineResults = emptyList(), isSearchingOnline = false, onlineError = null) }
     }
 
     // --- Appearance ---
