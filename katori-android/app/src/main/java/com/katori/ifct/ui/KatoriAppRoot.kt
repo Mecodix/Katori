@@ -66,8 +66,6 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.platform.LocalContext
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -144,25 +142,10 @@ fun KatoriAppRoot(
 
     var lastSubRoute by remember { mutableStateOf(SubRoute.THALI_DETAIL) }
     var showManualBarcodeDialog by remember { mutableStateOf(false) }
-    val appContext = LocalContext.current
+    var showBarcodeScanner by remember { mutableStateOf(false) }
     val launchBarcodeScan: () -> Unit = {
         focusManager.clearFocus()
-        runCatching {
-            val opts = GmsBarcodeScannerOptions.Builder()
-                .enableAutoZoom()
-                .build()
-            GmsBarcodeScanning.getClient(appContext, opts)
-                .startScan()
-                .addOnSuccessListener { barcode ->
-                    val raw = barcode.rawValue?.trim().orEmpty()
-                    if (raw.isNotEmpty()) vm.lookupBarcodeAndOpen(raw)
-                }
-                .addOnFailureListener {
-                    showManualBarcodeDialog = true
-                }
-        }.onFailure {
-            showManualBarcodeDialog = true
-        }
+        showBarcodeScanner = true
     }
     LaunchedEffect(ui.subRoute) {
         if (ui.subRoute != SubRoute.NONE) lastSubRoute = ui.subRoute
@@ -187,10 +170,14 @@ fun KatoriAppRoot(
         }
     }
 
-    val canNavigateBack = ui.searchExpanded || ui.showAppearanceSheet || ui.subRoute != SubRoute.NONE || ui.activeTab != KatoriTab.THALI
+    val canNavigateBack = showBarcodeScanner || ui.searchExpanded || ui.showAppearanceSheet || ui.subRoute != SubRoute.NONE || ui.activeTab != KatoriTab.THALI
     BackHandler(enabled = canNavigateBack) {
         focusManager.clearFocus()
-        vm.navigateBack()
+        if (showBarcodeScanner) {
+            showBarcodeScanner = false
+        } else {
+            vm.navigateBack()
+        }
     }
 
     KatoriTheme(mode = ui.themeMode, accent = ui.spiceAccent) {
@@ -495,6 +482,24 @@ fun KatoriAppRoot(
                     )
                 }
 
+                AnimatedVisibility(
+                    visible = showBarcodeScanner,
+                    enter = fadeIn(tween(180)),
+                    exit = fadeOut(tween(150))
+                ) {
+                    KatoriBarcodeScannerOverlay(
+                        onClose = { showBarcodeScanner = false },
+                        onManualEntry = {
+                            showBarcodeScanner = false
+                            showManualBarcodeDialog = true
+                        },
+                        onBarcodeScanned = { code ->
+                            showBarcodeScanner = false
+                            vm.lookupBarcodeAndOpen(code)
+                        }
+                    )
+                }
+
                 if (ui.showAppearanceSheet) {
                     AppearanceDialog(
                         themeMode = ui.themeMode,
@@ -638,29 +643,29 @@ private fun ExploreSearchTriggerBar(ui: KatoriUiState, vm: KatoriViewModel, onSc
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .height(46.dp)
+                .clip(RoundedCornerShape(50))
                 .background(p.tonal1)
-                .border(0.75.dp, p.hairline, RoundedCornerShape(12.dp))
+                .border(1.dp, p.hairline, RoundedCornerShape(50))
                 .clickable { vm.setSearchExpanded(true) }
-                .padding(start = 12.dp, end = 6.dp),
+                .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.Search, "Search", tint = p.inkDim, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Rounded.Search, "Search", tint = p.inkSub, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = if (ui.searchQuery.isNotEmpty()) ui.searchQuery else "Search foods or recipes…",
                 fontFamily = KatoriFonts.Manrope,
                 fontWeight = if (ui.searchQuery.isNotEmpty()) FontWeight.Medium else FontWeight.Normal,
                 fontSize = 14.sp,
-                color = if (ui.searchQuery.isNotEmpty()) p.ink else p.inkDim,
+                color = if (ui.searchQuery.isNotEmpty()) p.ink else p.inkSub,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .clickable(enabled = !ui.isLookingUpBarcode) { onScanBarcode() },
                 contentAlignment = Alignment.Center
@@ -668,7 +673,7 @@ private fun ExploreSearchTriggerBar(ui: KatoriUiState, vm: KatoriViewModel, onSc
                 if (ui.isLookingUpBarcode) {
                     CircularProgressIndicator(color = p.acc, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                 } else {
-                    Icon(Icons.Rounded.QrCodeScanner, "Scan barcode", tint = p.inkSub, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.QrCodeScanner, "Scan barcode", tint = p.acc, modifier = Modifier.size(19.dp))
                 }
             }
         }
@@ -697,15 +702,15 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .height(46.dp)
+                .clip(RoundedCornerShape(50))
                 .background(p.tonal1)
-                .border(0.75.dp, p.acc, RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp),
+                .border(1.dp, p.acc.copy(alpha = 0.85f), RoundedCornerShape(50))
+                .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Rounded.Search, "Search", tint = p.acc, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Rounded.Search, "Search", tint = p.acc, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(10.dp))
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (ui.searchQuery.isEmpty()) {
                     Text(
@@ -746,7 +751,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
                 if (ui.isLookingUpBarcode) {
                     CircularProgressIndicator(color = p.acc, strokeWidth = 2.dp, modifier = Modifier.size(15.dp))
                 } else {
-                    Icon(Icons.Rounded.QrCodeScanner, "Scan barcode", tint = p.inkDim, modifier = Modifier.size(17.dp))
+                    Icon(Icons.Rounded.QrCodeScanner, "Scan barcode", tint = p.acc, modifier = Modifier.size(18.dp))
                 }
             }
             if (ui.searchSource != "packaged" && ui.searchSource != "supplements") {
