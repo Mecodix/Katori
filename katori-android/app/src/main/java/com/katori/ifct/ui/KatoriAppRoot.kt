@@ -142,7 +142,6 @@ fun KatoriAppRoot(
     val haptic = LocalHapticFeedback.current
 
     var lastSubRoute by remember { mutableStateOf(SubRoute.THALI_DETAIL) }
-    var showManualBarcodeDialog by remember { mutableStateOf(false) }
     var showBarcodeScanner by remember { mutableStateOf(false) }
     val launchBarcodeScan: () -> Unit = {
         focusManager.clearFocus()
@@ -490,10 +489,6 @@ fun KatoriAppRoot(
                 ) {
                     KatoriBarcodeScannerOverlay(
                         onClose = { showBarcodeScanner = false },
-                        onManualEntry = {
-                            showBarcodeScanner = false
-                            showManualBarcodeDialog = true
-                        },
                         onBarcodeScanned = { code ->
                             showBarcodeScanner = false
                             vm.lookupBarcodeAndOpen(code)
@@ -511,42 +506,6 @@ fun KatoriAppRoot(
                     )
                 }
 
-                if (showManualBarcodeDialog) {
-                    var codeInput by remember { mutableStateOf("") }
-                    AlertDialog(
-                        onDismissRequest = { showManualBarcodeDialog = false },
-                        containerColor = p.tonal1,
-                        titleContentColor = p.ink,
-                        title = {
-                            Text("Enter Barcode", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 20.sp)
-                        },
-                        text = {
-                            OutlinedTextField(
-                                value = codeInput,
-                                onValueChange = { codeInput = it.filter { ch -> ch.isDigit() }.take(18) },
-                                label = { Text("EAN / UPC barcode number", fontFamily = KatoriFonts.Manrope) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        },
-                        confirmButton = {
-                            TextButton(
-                                enabled = codeInput.length >= 6,
-                                onClick = {
-                                    showManualBarcodeDialog = false
-                                    vm.lookupBarcodeAndOpen(codeInput)
-                                }
-                            ) {
-                                Text("Look up", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = if (codeInput.length >= 6) p.acc else p.inkDim)
-                            }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showManualBarcodeDialog = false }) {
-                                Text("Cancel", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
-                            }
-                        }
-                    )
-                }
             }
         }
     }

@@ -11,6 +11,11 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -29,7 +34,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -38,6 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FlashOff
 import androidx.compose.material.icons.rounded.FlashOn
 import androidx.compose.material3.Icon
@@ -55,7 +66,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -66,7 +80,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,7 +109,6 @@ import java.util.concurrent.Executors
 @Composable
 fun KatoriBarcodeScannerOverlay(
     onClose: () -> Unit,
-    onManualEntry: () -> Unit,
     onBarcodeScanned: (String) -> Unit
 ) {
     val p = LocalKatoriPalette.current
@@ -431,53 +447,168 @@ fun KatoriBarcodeScannerOverlay(
             }
         }
 
-        // Floating Bottom Island Card (matches v6.4.6 floating island sheets)
+        // Floating Bottom Island Card with direct inline manual barcode editing
+        var manualInputMode by remember { mutableStateOf(false) }
+        var manualCode by remember { mutableStateOf("") }
+        val focusRequester = remember { FocusRequester() }
+
+        LaunchedEffect(manualInputMode) {
+            if (manualInputMode) {
+                runCatching { focusRequester.requestFocus() }
+            }
+        }
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(p.tonal1.copy(alpha = 0.96f))
                 .border(1.dp, p.hairline, RoundedCornerShape(28.dp))
-                .padding(horizontal = 22.dp, vertical = 20.dp),
+                .animateContentSize(animationSpec = tween(220, easing = FastOutSlowInEasing))
+                .padding(horizontal = 20.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "Point at any packaged food barcode",
-                fontFamily = KatoriFonts.Manrope,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = p.ink,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Powered by Open Food Facts (2.8M+ items)",
-                fontFamily = KatoriFonts.Manrope,
-                fontSize = 12.5.sp,
-                color = p.inkSub,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(p.tonal2)
-                    .border(0.75.dp, p.hairline, RoundedCornerShape(50))
-                    .clickable(onClick = onManualEntry),
-                contentAlignment = Alignment.Center
-            ) {
+            if (!manualInputMode) {
                 Text(
-                    text = "Enter Barcode Manually",
+                    text = "Point at any packaged food barcode",
                     fontFamily = KatoriFonts.Manrope,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
-                    color = p.ink
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    color = p.ink,
+                    textAlign = TextAlign.Center
                 )
+                Text(
+                    text = "Powered by Open Food Facts (2.8M+ items)",
+                    fontFamily = KatoriFonts.Manrope,
+                    fontSize = 12.5.sp,
+                    color = p.inkSub,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+
+            AnimatedContent(
+                targetState = manualInputMode,
+                transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(130)) },
+                label = "manualBarcodeMorph"
+            ) { editing ->
+                if (!editing) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(p.tonal2)
+                            .border(0.75.dp, p.hairline, RoundedCornerShape(50))
+                            .clickable { manualInputMode = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Enter Barcode Manually",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = p.ink
+                        )
+                    }
+                } else {
+                    val canLookup = manualCode.length >= 6
+                    fun submitManual() {
+                        if (manualCode.length >= 6 && !hasScanned) {
+                            hasScanned = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onBarcodeScanned(manualCode)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(p.tonal2)
+                                .border(1.dp, p.acc.copy(alpha = 0.85f), RoundedCornerShape(50))
+                                .padding(start = 16.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (manualCode.isEmpty()) {
+                                    Text(
+                                        text = "EAN / UPC digits…",
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontSize = 14.sp,
+                                        color = p.inkDim
+                                    )
+                                }
+                                BasicTextField(
+                                    value = manualCode,
+                                    onValueChange = { manualCode = it.filter { ch -> ch.isDigit() }.take(18) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Number,
+                                        imeAction = ImeAction.Search
+                                    ),
+                                    keyboardActions = KeyboardActions(onSearch = { submitManual() }),
+                                    cursorBrush = SolidColor(p.acc),
+                                    textStyle = TextStyle(
+                                        fontFamily = KatoriFonts.Mono,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.5.sp,
+                                        letterSpacing = (-0.3).sp,
+                                        color = p.ink
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(focusRequester)
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        manualCode = ""
+                                        manualInputMode = false
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Close, "Cancel", tint = p.inkSub, modifier = Modifier.size(17.dp))
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (canLookup) p.acc else p.tonal2)
+                                .border(
+                                    width = if (canLookup) 0.dp else 0.75.dp,
+                                    color = if (canLookup) Color.Transparent else p.hairline,
+                                    shape = RoundedCornerShape(50)
+                                )
+                                .clickable(enabled = canLookup) { submitManual() }
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Look up",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = if (canLookup) p.accInk else p.inkDim
+                            )
+                        }
+                    }
+                }
             }
         }
     }
