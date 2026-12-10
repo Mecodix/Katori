@@ -105,6 +105,7 @@ import com.katori.ifct.model.RecipeRetentionEngine
 import com.katori.ifct.model.IfctConstants
 import com.katori.ifct.model.IfctMath
 import com.katori.ifct.ui.theme.FoodMetaText
+import com.katori.ifct.ui.theme.KatoriBowlArc
 import com.katori.ifct.ui.theme.KatoriChip
 import com.katori.ifct.ui.theme.KatoriEasing
 import com.katori.ifct.ui.theme.KatoriFonts
