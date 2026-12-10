@@ -1,6 +1,7 @@
 package com.katori.ifct.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -566,8 +567,13 @@ fun ExploreScreen(
     val presets = remember(food.code) { IfctMath.portionPresetsForFood(food) }
 
     val energyRaw = IfctMath.scaledValue(food, "enerc", ui.grams)
-    val energyFmt = IfctMath.formatNutrient("enerc", energyRaw, db.nutrientsByCode["enerc"], ui.useKcal)
-    val altEnergyFmt = IfctMath.formatNutrient("enerc", energyRaw, db.nutrientsByCode["enerc"], !ui.useKcal)
+    val animEnergyRaw: Float by animateFloatAsState(
+        targetValue = energyRaw.toFloat(),
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = 700f),
+        label = "expEnergyRaw"
+    )
+    val energyFmt = IfctMath.formatNutrient("enerc", animEnergyRaw.toDouble(), db.nutrientsByCode["enerc"], ui.useKcal)
+    val altEnergyFmt = IfctMath.formatNutrient("enerc", animEnergyRaw.toDouble(), db.nutrientsByCode["enerc"], !ui.useKcal)
     val protG = IfctMath.scaledValue(food, "protcnt", ui.grams)
     val carbG = IfctMath.scaledValue(food, "choavldf", ui.grams)
     val fatG = IfctMath.scaledValue(food, "fatce", ui.grams)
@@ -631,13 +637,23 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val cleanEyebrow = remember(food.code, food.groupName) {
+                        when {
+                            food.code.startsWith("USDA_") -> "USDA"
+                            food.code.startsWith("INDB_") || food.code.startsWith("REC_") -> "RECIPE"
+                            food.code.startsWith("DSLD_") -> "SUPPLEMENT"
+                            food.code.startsWith("OFF_") -> "PACKAGED"
+                            food.code.startsWith("CUST_") -> "CUSTOM"
+                            else -> food.groupName.substringAfter("·").trim().uppercase(Locale.US)
+                        }
+                    }
                     Row(
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = food.groupName.uppercase(Locale.US),
+                            text = cleanEyebrow,
                             fontFamily = KatoriFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
@@ -675,8 +691,18 @@ fun ExploreScreen(
                         }
                     if (existingEntry != null) {
                         val changed = existingEntry.grams != ui.grams
+                        val chipBg by animateColorAsState(
+                            targetValue = if (changed) p.acc else p.good.copy(alpha = 0.18f),
+                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                            label = "logChipBg"
+                        )
+                        val chipInk by animateColorAsState(
+                            targetValue = if (changed) p.accInk else p.good,
+                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                            label = "logChipInk"
+                        )
                         KatoriChip(
-                            backgroundColor = if (changed) p.acc else p.good.copy(alpha = 0.18f),
+                            backgroundColor = chipBg,
                             onClick = {
                                 focusManager.clearFocus()
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -685,19 +711,24 @@ fun ExploreScreen(
                             modifier = Modifier.height(32.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 11.dp),
+                                modifier = Modifier
+                                    .animateContentSize(animationSpec = spring(dampingRatio = 0.88f, stiffness = 520f))
+                                    .padding(horizontal = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (!changed) {
-                                    Icon(Icons.Rounded.Check, null, tint = p.good, modifier = Modifier.size(14.dp))
+                                    Icon(Icons.Rounded.Check, null, tint = chipInk, modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
                                 }
                                 Text(
                                     text = if (changed) "Update ${IfctMath.formatQuantity(food, ui.grams)}" else "Logged ${IfctMath.formatQuantity(food, existingEntry.grams)}",
-                                    fontFamily = KatoriFonts.Manrope,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.5.sp,
-                                    color = if (changed) p.accInk else p.good
+                                    style = TextStyle(
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.5.sp,
+                                        fontFeatureSettings = "tnum",
+                                        color = chipInk
+                                    )
                                 )
                             }
                         }
@@ -941,17 +972,20 @@ fun ExploreScreen(
                         }
                         Text(
                             text = "${altEnergyFmt.value} ${altEnergyFmt.unit}",
-                            fontFamily = KatoriFonts.Manrope,
-                            fontSize = 13.5.sp,
-                            color = p.inkSub
+                            style = TextStyle(
+                                fontFamily = KatoriFonts.Manrope,
+                                fontSize = 13.5.sp,
+                                fontFeatureSettings = "tnum",
+                                color = p.inkSub
+                            )
                         )
                     }
                     KatoriBowlArc(pPct, cPct, fPct, macroCal > 0.0, modifier = Modifier.padding(bottom = 6.dp))
                 }
 
-                val animExpProt: Float by animateFloatAsState(protG.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "expP")
-                val animExpCarb: Float by animateFloatAsState(carbG.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "expC")
-                val animExpFat: Float by animateFloatAsState(fatG.toFloat(), tween(320, easing = FastOutSlowInEasing), label = "expF")
+                val animExpProt: Float by animateFloatAsState(protG.toFloat(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "expP")
+                val animExpCarb: Float by animateFloatAsState(carbG.toFloat(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "expC")
+                val animExpFat: Float by animateFloatAsState(fatG.toFloat(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "expF")
                 Spacer(Modifier.height(14.dp))
                 MacroHairlineStrip(animExpProt.toDouble(), pPct, animExpCarb.toDouble(), cPct, animExpFat.toDouble(), fPct)
             }

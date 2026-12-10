@@ -751,25 +751,25 @@ object IfctMath {
                 PortionPreset(50, "½ tab"), PortionPreset(100, "1 tab"), PortionPreset(200, "2 tabs")
             )
             code == "X002" -> listOf(
-                PortionPreset(30, "30g · 1 scoop"), PortionPreset(45, "45g"), PortionPreset(60, "60g · 2 scoops"), PortionPreset(100, "100g")
+                PortionPreset(30, "30g 1 scoop"), PortionPreset(45, "45g"), PortionPreset(60, "60g 2 scoops"), PortionPreset(100, "100g")
             )
             code.startsWith("T") || nameLower.contains("oil") || nameLower.contains("ghee") || nameLower.contains("butter") -> listOf(
-                PortionPreset(5, "5g · 1 tsp"), PortionPreset(15, "15g · 1 tbsp"), PortionPreset(30, "30g"), PortionPreset(100, "100g")
+                PortionPreset(5, "5g 1 tsp"), PortionPreset(15, "15g 1 tbsp"), PortionPreset(30, "30g"), PortionPreset(100, "100g")
             )
             code.startsWith("G") -> listOf(
-                PortionPreset(2, "2g · pinch"), PortionPreset(5, "5g · 1 tsp"), PortionPreset(10, "10g · 1 tbsp"), PortionPreset(25, "25g"), PortionPreset(100, "100g")
+                PortionPreset(2, "2g pinch"), PortionPreset(5, "5g 1 tsp"), PortionPreset(10, "10g 1 tbsp"), PortionPreset(25, "25g"), PortionPreset(100, "100g")
             )
             code.startsWith("H") || code == "X008" || code == "X009" || code == "X013" -> listOf(
-                PortionPreset(10, "10g"), PortionPreset(20, "20g · handful"), PortionPreset(30, "30g"), PortionPreset(50, "50g"), PortionPreset(100, "100g")
+                PortionPreset(10, "10g"), PortionPreset(20, "20g handful"), PortionPreset(30, "30g"), PortionPreset(50, "50g"), PortionPreset(100, "100g")
             )
             code.startsWith("M") || code == "X012" -> listOf(
-                PortionPreset(50, "50g · 1 egg"), PortionPreset(100, "100g · 2 eggs"), PortionPreset(150, "150g · 3 eggs"), PortionPreset(200, "200g")
+                PortionPreset(50, "50g 1 egg"), PortionPreset(100, "100g 2 eggs"), PortionPreset(150, "150g 3 eggs"), PortionPreset(200, "200g")
             )
             (code.startsWith("L") && nameLower.contains("milk")) || code == "X010" -> listOf(
-                PortionPreset(100, "100ml"), PortionPreset(150, "150ml · cup"), PortionPreset(250, "250ml · glass"), PortionPreset(500, "500ml")
+                PortionPreset(100, "100ml"), PortionPreset(150, "150ml cup"), PortionPreset(250, "250ml glass"), PortionPreset(500, "500ml")
             )
             else -> listOf(
-                PortionPreset(30, "30g"), PortionPreset(50, "50g"), PortionPreset(100, "100g"), PortionPreset(150, "150g · katori"), PortionPreset(200, "200g")
+                PortionPreset(30, "30g"), PortionPreset(50, "50g"), PortionPreset(100, "100g"), PortionPreset(150, "150g katori"), PortionPreset(200, "200g")
             )
         }
     }

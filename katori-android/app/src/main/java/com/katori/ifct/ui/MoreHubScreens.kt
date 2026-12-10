@@ -28,6 +28,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
@@ -855,12 +863,14 @@ fun MoreHubScreen(
                                 val busy = if (badge == "USDA_SYNC") ui.isSyncingUsda else ui.isSyncingRules
                                 Row(
                                     modifier = Modifier
+                                        .widthIn(min = 88.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(p.tonal2)
                                         .clickable(enabled = !busy) {
                                             if (badge == "USDA_SYNC") vm.checkUsdaUpdateNow() else vm.checkRulesUpdateNow()
                                         }
                                         .padding(horizontal = 9.dp, vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(Icons.Rounded.Sync, "Sync", tint = p.acc, modifier = Modifier.size(13.dp))
@@ -1036,8 +1046,30 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
         }.take(25)
     }
 
-    val ranked = remember(ui.allFoods, ui.leaderNutrient, ui.leaderBasis, ui.leaderDiet) {
-        ui.allFoods
+    val (ranked, usingUsdaFallback) = remember(ui.allFoods, ui.usdaFoods, ui.leaderNutrient, ui.leaderBasis, ui.leaderDiet) {
+        val nonWholeUsdaGroups = setOf(
+            "USDA · Baby Foods",
+            "USDA · Fast Foods",
+            "USDA · Restaurant Foods",
+            "USDA · Breakfast Cereals",
+            "USDA · Snacks",
+            "USDA · Sweets",
+            "USDA · Beverages",
+            "USDA · Baked Products",
+            "USDA · Meals, Entrees, and Side Dishes",
+            "USDA · Soups, Sauces, and Gravies",
+            "USDA · Sausages and Luncheon Meats",
+            "USDA · American Indian/Alaska Native Foods"
+        )
+        val hasIfctData = ui.allFoods.any { f ->
+            f.code != "X003" && (if (ui.leaderNutrient == "enerc") IfctMath.effectiveEnergyKjPer100(f) else (f.values[ui.leaderNutrient] ?: 0.0)) > 0.0
+        }
+        val pool = if (hasIfctData) {
+            ui.allFoods
+        } else {
+            ui.usdaFoods.filter { it.groupName !in nonWholeUsdaGroups }
+        }
+        val list = pool
             .filter { it.code != "X003" && IfctMath.matchesDietFilter(it.tags, ui.leaderDiet) }
             .mapNotNull { f ->
                 val raw = if (ui.leaderNutrient == "enerc") IfctMath.effectiveEnergyKjPer100(f) else (f.values[ui.leaderNutrient] ?: 0.0)
@@ -1051,10 +1083,14 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             }
             .sortedByDescending { it.second }
             .take(50)
+        list to (!hasIfctData && list.isNotEmpty())
     }
     val maxScore = ranked.firstOrNull()?.second?.takeIf { it > 0.0 } ?: 1.0
 
     val lbListState = rememberLazyListState()
+    LaunchedEffect(ui.leaderBasis, ui.leaderNutrient, ui.leaderDiet) {
+        lbListState.scrollToItem(0)
+    }
     LaunchedEffect(lbListState.isScrollInProgress) {
         if (lbListState.isScrollInProgress) focusManager.clearFocus()
     }
@@ -1348,15 +1384,42 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             Spacer(Modifier.height(10.dp))
         }
 
-        itemsIndexed(ranked, key = { _, pair -> "lb_${pair.first.code}" }) { idx, (food, v) ->
+        if (usingUsdaFallback) {
+            item(key = "lb_usda_note") {
+                Text(
+                    text = "USDA Whole Foods (not measured in IFCT 2017)",
+                    fontFamily = KatoriFonts.Manrope,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    color = p.inkDim,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        if (ranked.isEmpty()) {
+            item(key = "lb_empty_chick") {
+                EmptyChickKatoriState(
+                    nutrientName = commonName,
+                    nutrientCode = ui.leaderNutrient,
+                    dietKey = ui.leaderDiet,
+                    onResetDiet = if (ui.leaderDiet != "all") ({ vm.setLeaderDiet("all") }) else null
+                )
+            }
+        }
+
+        itemsIndexed(ranked, key = { _, pair -> "lb_${ui.leaderBasis}_${pair.first.code}" }) { idx, (food, v) ->
             val fmt = IfctMath.formatNutrient(ui.leaderNutrient, v, meta, ui.useKcal)
             val kcal100 = (IfctMath.effectiveEnergyKjPer100(food) / 4.184).roundToInt()
-            val relFrac = (v / maxScore).toFloat().coerceIn(0.04f, 1f)
+            val relFrac by animateFloatAsState(
+                targetValue = (v / maxScore).toFloat().coerceIn(0.04f, 1f),
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                label = "lbBar_${pair.first.code}"
+            )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateItem()
                     .clickable {
                         focusManager.clearFocus()
                         vm.openFoodInExplore(food.code)
@@ -1440,6 +1503,251 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
         }
             }
             TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = lbListState.firstVisibleItemIndex > 0 || lbListState.firstVisibleItemScrollOffset > 2)
+        }
+    }
+}
+
+@Composable
+private fun EmptyChickKatoriState(
+    nutrientName: String,
+    nutrientCode: String,
+    dietKey: String,
+    onResetDiet: (() -> Unit)?
+) {
+    val p = LocalKatoriPalette.current
+    val inf = rememberInfiniteTransition(label = "chickEmpty")
+    val bob by inf.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1350, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "chickBob"
+    )
+    val blinkPhase by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "chickBlink"
+    )
+    val qFloat by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "chickQ"
+    )
+
+    val dietLabel = when (dietKey) {
+        "veg" -> "Vegetarian"
+        "vegan" -> "Vegan"
+        "egg" -> "Egg"
+        "meat" -> "Meat"
+        "seafood" -> "Seafood"
+        "nonveg" -> "Non-Veg"
+        else -> "selected"
+    }
+    val isAnimalFiber = nutrientCode in setOf("fibtg", "fibins", "fibsol") && dietKey in setOf("meat", "egg", "seafood", "nonveg")
+    val headline = if (isAnimalFiber) "No $nutrientName in $dietLabel foods" else "Nothing in the katori"
+    val subline = if (isAnimalFiber) {
+        "Animal foods naturally contain zero dietary fiber. Try switching to All Diets or Vegetarian."
+    } else if (dietKey != "all") {
+        "No $dietLabel foods match $nutrientName in this database."
+    } else {
+        "No foods with $nutrientName data are available here yet."
+    }
+
+    val chickGold = if (p.isDark) Color(0xFFF2C96D) else Color(0xFFE5AE3C)
+    val chickWing = if (p.isDark) Color(0xFFD9A648) else Color(0xFFC99028)
+    val eyeClosed = blinkPhase > 0.93f
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier.size(width = 148.dp, height = 122.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val bobPx = bob.dp.toPx()
+
+                // Soft shadow under the katori bowl
+                drawOval(
+                    color = p.hairline.copy(alpha = 0.55f),
+                    topLeft = Offset(w * 0.22f, h * 0.85f),
+                    size = Size(w * 0.56f, h * 0.08f)
+                )
+
+                // Cute playful chick peeking over the rim of the empty bowl
+                val cx = w * 0.50f
+                val headY = h * 0.44f + bobPx
+                val headR = w * 0.175f
+
+                // Little feather tuft on top of head
+                val tuftPath = Path().apply {
+                    moveTo(cx - headR * 0.12f, headY - headR * 0.92f)
+                    quadraticTo(cx - headR * 0.25f, headY - headR * 1.38f, cx + headR * 0.04f, headY - headR * 1.12f)
+                    quadraticTo(cx + headR * 0.22f, headY - headR * 1.40f, cx + headR * 0.20f, headY - headR * 0.92f)
+                }
+                drawPath(
+                    path = tuftPath,
+                    color = chickGold,
+                    style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+
+                // Chick round head & upper body
+                drawCircle(
+                    color = chickGold,
+                    radius = headR,
+                    center = Offset(cx, headY)
+                )
+                drawOval(
+                    color = chickGold,
+                    topLeft = Offset(cx - headR * 1.05f, headY + headR * 0.25f),
+                    size = Size(headR * 2.1f, headR * 1.35f)
+                )
+
+                // Tiny wings resting on the bowl rim
+                drawOval(
+                    color = chickWing,
+                    topLeft = Offset(cx - headR * 1.32f, h * 0.54f + bobPx * 0.4f),
+                    size = Size(headR * 0.56f, headR * 0.34f)
+                )
+                drawOval(
+                    color = chickWing,
+                    topLeft = Offset(cx + headR * 0.76f, h * 0.54f + bobPx * 0.4f),
+                    size = Size(headR * 0.56f, headR * 0.34f)
+                )
+
+                // Eyes (blinking gently)
+                val eyeY = headY - headR * 0.06f
+                val eyeOffsetX = headR * 0.38f
+                if (eyeClosed) {
+                    drawLine(
+                        color = p.bg,
+                        start = Offset(cx - eyeOffsetX - 3.dp.toPx(), eyeY),
+                        end = Offset(cx - eyeOffsetX + 3.dp.toPx(), eyeY),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = p.bg,
+                        start = Offset(cx + eyeOffsetX - 3.dp.toPx(), eyeY),
+                        end = Offset(cx + eyeOffsetX + 3.dp.toPx(), eyeY),
+                        strokeWidth = 2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                } else {
+                    drawCircle(color = p.bg, radius = 2.8.dp.toPx(), center = Offset(cx - eyeOffsetX, eyeY))
+                    drawCircle(color = p.bg, radius = 2.8.dp.toPx(), center = Offset(cx + eyeOffsetX, eyeY))
+                    // Subtle catchlight
+                    drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 1.dp.toPx(), center = Offset(cx - eyeOffsetX - 0.8.dp.toPx(), eyeY - 0.8.dp.toPx()))
+                    drawCircle(color = Color.White.copy(alpha = 0.85f), radius = 1.dp.toPx(), center = Offset(cx + eyeOffsetX - 0.8.dp.toPx(), eyeY - 0.8.dp.toPx()))
+                }
+
+                // Little terracotta beak peeking down
+                val beakPath = Path().apply {
+                    moveTo(cx - 4.2.dp.toPx(), headY + headR * 0.14f)
+                    lineTo(cx + 4.2.dp.toPx(), headY + headR * 0.14f)
+                    lineTo(cx, headY + headR * 0.44f)
+                    close()
+                }
+                drawPath(path = beakPath, color = p.acc)
+
+                // Katori Bowl in foreground (clean semi-circle matching Explore bowl)
+                val bowlLeft = w * 0.18f
+                val bowlRight = w * 0.82f
+                val bowlTop = h * 0.56f
+                val bowlBottom = h * 0.88f
+                val bowlRect = Size(bowlRight - bowlLeft, (bowlBottom - bowlTop) * 2f)
+                drawArc(
+                    color = p.tonal2,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(bowlLeft, bowlTop - (bowlBottom - bowlTop)),
+                    size = bowlRect
+                )
+                drawArc(
+                    color = p.acc,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(bowlLeft, bowlTop - (bowlBottom - bowlTop)),
+                    size = bowlRect,
+                    style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                )
+                // Clean bowl rim line
+                drawLine(
+                    color = p.acc,
+                    start = Offset(bowlLeft - 2.dp.toPx(), bowlTop),
+                    end = Offset(bowlRight + 2.dp.toPx(), bowlTop),
+                    strokeWidth = 2.6.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
+                // Floating curious sparkle / question-dot accent near the chick
+                val dotY = h * 0.22f - (qFloat * 5.dp.toPx())
+                drawCircle(
+                    color = p.acc.copy(alpha = 0.45f + qFloat * 0.45f),
+                    radius = 2.4.dp.toPx(),
+                    center = Offset(w * 0.74f, dotY)
+                )
+                drawCircle(
+                    color = p.acc.copy(alpha = 0.25f + (1f - qFloat) * 0.45f),
+                    radius = 1.6.dp.toPx(),
+                    center = Offset(w * 0.80f, dotY + 8.dp.toPx())
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = headline,
+            fontFamily = KatoriFonts.Newsreader,
+            fontWeight = FontWeight.Medium,
+            fontSize = 21.sp,
+            color = p.ink,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = subline,
+            fontFamily = KatoriFonts.Manrope,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            color = p.inkSub,
+            textAlign = TextAlign.Center
+        )
+        if (onResetDiet != null) {
+            Spacer(Modifier.height(18.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(p.accBg)
+                    .border(1.dp, p.acc.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .clickable { onResetDiet() }
+                    .padding(horizontal = 18.dp, vertical = 9.dp)
+            ) {
+                Text(
+                    text = "Show All Diets",
+                    fontFamily = KatoriFonts.Manrope,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = p.acc
+                )
+            }
         }
     }
 }
@@ -2238,39 +2546,46 @@ fun CompactNumPill(
 ) {
     val p = LocalKatoriPalette.current
     val focusReq = remember { FocusRequester() }
-    Row(
+    Column(
         modifier = modifier
-            .height(48.dp)
+            .height(64.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(p.tonal1)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { try { focusReq.requestFocus() } catch (_: Exception) {} }
-            .padding(horizontal = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = label,
             fontFamily = KatoriFonts.Manrope,
-            fontWeight = FontWeight.Medium,
-            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
             color = p.inkSub,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp)
+            overflow = TextOverflow.Ellipsis
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(contentAlignment = Alignment.CenterEnd) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
                 if (value.isEmpty()) {
                     Text(
                         text = placeholder,
-                        fontFamily = KatoriFonts.Manrope,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        color = p.inkDim.copy(alpha = 0.65f),
-                        textAlign = TextAlign.End
+                        style = TextStyle(
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            fontFeatureSettings = "tnum",
+                            color = p.inkDim.copy(alpha = 0.65f)
+                        )
                     )
                 }
                 BasicTextField(
@@ -2282,19 +2597,19 @@ fun CompactNumPill(
                     textStyle = TextStyle(
                         fontFamily = KatoriFonts.Manrope,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = p.ink,
-                        textAlign = TextAlign.End
+                        fontSize = 15.sp,
+                        fontFeatureSettings = "tnum",
+                        color = p.ink
                     ),
-                    modifier = Modifier.focusRequester(focusReq).width(56.dp)
+                    modifier = Modifier.focusRequester(focusReq).fillMaxWidth()
                 )
             }
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = unit,
                 fontFamily = KatoriFonts.Manrope,
                 fontWeight = FontWeight.Medium,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
                 color = p.inkDim
             )
         }
