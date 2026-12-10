@@ -1392,18 +1392,31 @@ private fun AppearanceDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = p.tonal1,
+        containerColor = Color.Transparent,
         contentColor = p.ink,
-        scrimColor = Color.Black.copy(alpha = 0.56f),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = p.inkDim.copy(alpha = 0.35f)) }
+        scrimColor = Color.Black.copy(alpha = 0.60f),
+        shape = RoundedCornerShape(0.dp),
+        dragHandle = null,
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 22.dp, end = 22.dp, bottom = 22.dp),
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(p.tonal1)
+                .border(1.dp, p.hairline, RoundedCornerShape(28.dp))
+                .padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(36.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(p.inkDim.copy(alpha = 0.4f))
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
