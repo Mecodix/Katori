@@ -546,7 +546,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         )
 
         _ui.update { s ->
-            val nextCustom = if (editingCode != null && s.customFoods.any { it.code == editingCode }) {
+            val oldItem = if (editingCode != null) s.customFoods.firstOrNull { it.code == editingCode } else null
+            val nextCustom = if (editingCode != null && oldItem != null) {
                 s.customFoods.map { if (it.code == editingCode) item else it }
             } else {
                 listOf(item) + s.customFoods
@@ -558,15 +559,35 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 s.db?.foods?.let { addAll(it) }
             }
             val fullLookup = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code }
-            val nextThali = if (addToLogNow) s.thali + ThaliEntry(item.code, perServingGrams) else s.thali
-            if (addToLogNow) repo.saveThaliForDate(s.selectedDateIso, nextThali)
+            var thaliSynced = false
+            val nextThali = when {
+                addToLogNow -> {
+                    thaliSynced = true
+                    s.thali + ThaliEntry(item.code, perServingGrams)
+                }
+                oldItem != null && oldItem.defaultGrams != perServingGrams &&
+                    s.thali.any { it.code == item.code && it.grams == oldItem.defaultGrams } -> {
+                    thaliSynced = true
+                    s.thali.map { e ->
+                        if (e.code == item.code && e.grams == oldItem.defaultGrams) e.copy(grams = perServingGrams) else e
+                    }
+                }
+                else -> s.thali
+            }
+            if (thaliSynced) repo.saveThaliForDate(s.selectedDateIso, nextThali)
+            val msg = when {
+                addToLogNow -> "Saved & logged $cleanName"
+                thaliSynced -> "Updated $cleanName & today's log"
+                oldItem != null -> "Updated $cleanName"
+                else -> "Saved $cleanName"
+            }
             recomputeThaliMetrics(
                 s.copy(
                     customFoods = nextCustom,
                     allFoods = merged,
                     foodsByCode = fullLookup,
                     thali = nextThali,
-                    snackMessage = if (addToLogNow) "Saved & logged $cleanName" else "Saved $cleanName",
+                    snackMessage = msg,
                     snackHasUndo = false
                 )
             )
