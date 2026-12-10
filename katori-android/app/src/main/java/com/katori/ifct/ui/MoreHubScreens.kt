@@ -1415,7 +1415,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             val relFrac by animateFloatAsState(
                 targetValue = (v / maxScore).toFloat().coerceIn(0.04f, 1f),
                 animationSpec = tween(220, easing = FastOutSlowInEasing),
-                label = "lbBar_${pair.first.code}"
+                label = "lbBar_${food.code}"
             )
 
             Column(
