@@ -1157,11 +1157,12 @@ fun SubRouteHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (subtitle != null) Alignment.Top else Alignment.CenterVertically,
             modifier = Modifier.weight(1f).padding(end = 10.dp)
         ) {
             Box(
                 modifier = Modifier
+                    .offset(x = (-6).dp, y = if (subtitle != null) (-5).dp else 0.dp)
                     .size(36.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onBack),
@@ -1169,7 +1170,7 @@ fun SubRouteHeader(
             ) {
                 Icon(Icons.Rounded.ArrowBack, "Back", tint = p.ink, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(4.dp))
             Column(
                 modifier = Modifier
                     .weight(1f, fill = false)

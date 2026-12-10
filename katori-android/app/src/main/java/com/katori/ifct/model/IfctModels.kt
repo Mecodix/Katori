@@ -41,7 +41,8 @@ data class FoodItem(
     val tags: String,
     val values: Map<String, Double>,
     val errors: Map<String, Double>,
-    val defaultGrams: Int? = null
+    val defaultGrams: Int? = null,
+    val recipeMeta: String? = null
 )
 
 @Immutable

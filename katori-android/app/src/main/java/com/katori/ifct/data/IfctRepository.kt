@@ -291,8 +291,9 @@ class IfctRepository(private val context: Context) {
                 val o = arr.getJSONObject(i)
                 FoodItem(
                     code = o.getString("code"), name = o.getString("name"), scientificName = o.optString("scie", "Custom entry"),
-                    localNames = "", groupName = o.optString("grup", "My Custom Foods"), regions = 0, tags = o.optString("tags", "vegetarian veg"),
-                    values = jsonObjectToDoubleMap(o.optJSONObject("v")), errors = emptyMap(), defaultGrams = o.optInt("dg", 100)
+                    localNames = o.optString("ln", ""), groupName = o.optString("grup", "My Custom Foods"), regions = 0, tags = o.optString("tags", "vegetarian veg"),
+                    values = jsonObjectToDoubleMap(o.optJSONObject("v")), errors = emptyMap(), defaultGrams = o.optInt("dg", 100),
+                    recipeMeta = o.optString("rm", "").ifBlank { null }
                 )
             }
         } catch (_: Exception) { emptyList() }
@@ -303,7 +304,10 @@ class IfctRepository(private val context: Context) {
         foods.forEach { f ->
             val vObj = JSONObject()
             f.values.forEach { (k, v) -> vObj.put(k, v) }
-            arr.put(JSONObject().put("code", f.code).put("name", f.name).put("scie", f.scientificName).put("grup", f.groupName).put("tags", f.tags).put("dg", f.defaultGrams ?: 100).put("v", vObj))
+            val obj = JSONObject().put("code", f.code).put("name", f.name).put("scie", f.scientificName).put("grup", f.groupName).put("tags", f.tags).put("dg", f.defaultGrams ?: 100).put("v", vObj)
+            if (f.localNames.isNotBlank()) obj.put("ln", f.localNames)
+            if (!f.recipeMeta.isNullOrBlank()) obj.put("rm", f.recipeMeta)
+            arr.put(obj)
         }
         prefs.edit().putString("custom_foods_v2", arr.toString()).apply()
     }

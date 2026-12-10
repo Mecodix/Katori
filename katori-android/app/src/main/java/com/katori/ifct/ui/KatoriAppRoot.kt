@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -59,7 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.RiceBowl
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -331,7 +330,7 @@ fun KatoriAppRoot(
                         androidx.compose.animation.AnimatedVisibility(
                             visible = searchOverlayVisible,
                             enter = fadeIn(tween(220, easing = KatoriEasing)),
-                            exit = fadeOut(tween(210, easing = KatoriEasing)),
+                            exit = fadeOut(tween(250, easing = FastOutSlowInEasing)),
                             modifier = Modifier.fillMaxSize().zIndex(9f)
                         ) {
                             Box(
@@ -350,12 +349,12 @@ fun KatoriAppRoot(
 
                         androidx.compose.animation.AnimatedVisibility(
                             visible = searchOverlayVisible,
-                            enter = fadeIn(tween(200, easing = KatoriEasing)) +
+                            enter = fadeIn(tween(210, easing = KatoriEasing)) +
                                 slideInVertically(spring(dampingRatio = 0.84f, stiffness = 420f)) { -36 } +
                                 scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f)),
-                            exit = fadeOut(tween(190, easing = KatoriEasing)) +
-                                slideOutVertically(tween(210, easing = KatoriEasing)) { -28 } +
-                                scaleOut(targetScale = 0.96f, animationSpec = tween(190, easing = KatoriEasing)),
+                            exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
+                                slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { -56 } +
+                                scaleOut(targetScale = 0.94f, animationSpec = tween(240, easing = FastOutSlowInEasing)),
                             modifier = Modifier.fillMaxWidth().zIndex(10f)
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -650,20 +649,8 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
     val searchFocusRequester = remember { FocusRequester() }
     var showDietMenu by remember { mutableStateOf(false) }
 
-    val density = LocalDensity.current
-    val imeVisible = WindowInsets.ime.getBottom(density) > 0
-    var imeWasVisible by remember { mutableStateOf(false) }
-
     LaunchedEffect(Unit) {
         try { searchFocusRequester.requestFocus() } catch (_: Exception) {}
-    }
-    LaunchedEffect(imeVisible, ui.searchQuery) {
-        if (imeVisible) {
-            imeWasVisible = true
-        } else if (imeWasVisible && ui.searchQuery.isBlank() && ui.searchExpanded) {
-            focusManager.clearFocus()
-            vm.setSearchExpanded(false)
-        }
     }
 
     Row(
@@ -678,8 +665,8 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
                 .fillMaxWidth()
                 .height(46.dp)
                 .clip(RoundedCornerShape(50))
-                .background(p.tonal1)
-                .border(1.dp, p.acc.copy(alpha = 0.85f), RoundedCornerShape(50))
+                .background(p.tonal2)
+                .border(1.dp, p.ink.copy(alpha = 0.14f), RoundedCornerShape(50))
                 .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1280,7 +1267,7 @@ private fun RefinedNavDock(
 
         val tabs: List<Triple<KatoriTab, ImageVector, String>> = listOf(
             Triple(KatoriTab.THALI, Icons.Rounded.Restaurant, "Log"),
-            Triple(KatoriTab.EXPLORE, Icons.Rounded.Explore, "Foods"),
+            Triple(KatoriTab.EXPLORE, Icons.Rounded.RiceBowl, "Foods"),
             Triple(KatoriTab.MORE, Icons.Rounded.MoreHoriz, "More")
         )
 

@@ -67,7 +67,8 @@ data class TrendsSummary(
     val avgFiberG: Double = 0.0,
     val avgMicrosMet: Int = 0,
     val points: List<DailyTrendPoint> = emptyList(),
-    val chronicShortfalls: List<Triple<String, String, Int>> = emptyList()
+    val chronicShortfalls: List<Triple<String, String, Int>> = emptyList(),
+    val consistentWins: List<Triple<String, String, Int>> = emptyList()
 )
 
 @Immutable
@@ -428,18 +429,22 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         if (loggedDays == 0) return TrendsSummary(windowDays = windowDays, points = points)
 
         val shortfalls = ArrayList<Triple<String, String, Int>>()
+        val wins = ArrayList<Triple<String, String, Int>>()
         for (c in IfctConstants.CORE_MICROS) {
             if (c == "na") continue
             val avgVal = (sumNutrients[c] ?: 0.0) / loggedDays.toDouble()
             val rda = IfctMath.getRdaInfo(c, avgVal, db.nutrientsByCode[c], s.profileKey, true)
             val pct = (rda?.pct ?: 0.0).roundToInt()
+            val name = IfctMath.commonNutrientName(c, db.nutrientsByCode[c]?.name ?: c).substringBefore(" (")
             if (pct < 85) {
-                val name = IfctMath.commonNutrientName(c, db.nutrientsByCode[c]?.name ?: c).substringBefore(" (")
                 shortfalls.add(Triple(c, name, pct))
+            } else {
+                wins.add(Triple(c, name, pct))
             }
         }
         val unassayed = setOf("biot", "mo", "cr")
         shortfalls.sortWith(compareBy<Triple<String, String, Int>> { if (it.first in unassayed) 1 else 0 }.thenBy { it.third })
+        wins.sortByDescending { it.third }
 
         return TrendsSummary(
             windowDays = windowDays,
@@ -451,7 +456,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             avgFiberG = sumFib / loggedDays,
             avgMicrosMet = (sumMicrosMet.toDouble() / loggedDays).roundToInt(),
             points = points,
-            chronicShortfalls = shortfalls.take(6)
+            chronicShortfalls = shortfalls,
+            consistentWins = wins
         )
     }
 
@@ -492,7 +498,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         ingredients: List<Pair<FoodItem, Int>>,
         cookingMethod: CookingMethod = CookingMethod.CURRY_PRESSURE,
         measuredCookedGrams: Int? = null,
-        addToLogNow: Boolean = true
+        addToLogNow: Boolean = true,
+        editingCode: String? = null
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty() || ingredients.isEmpty()) return
@@ -513,9 +520,19 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             else -> "vegetarian veg"
         }
 
+        val metaJson = JSONObject().apply {
+            put("s", safeServings)
+            put("m", cookingMethod.id)
+            put("cw", measuredCookedGrams ?: 0)
+            val arr = JSONArray()
+            ingredients.forEach { (f, g) -> arr.put(JSONObject().put("c", f.code).put("g", g)) }
+            put("ing", arr)
+        }.toString()
+
         val ingSummary = ingredients.take(4).joinToString(", ") { "${it.first.name.substringBefore(",")} ${it.second}g" }
+        val itemCode = editingCode ?: "REC_${System.currentTimeMillis()}"
         val item = FoodItem(
-            code = "REC_${System.currentTimeMillis()}",
+            code = itemCode,
             name = cleanName,
             scientificName = "${cookingMethod.label}, ${calc.cookedWeightGrams}g cooked, $safeServings serv",
             localNames = ingSummary,
@@ -524,11 +541,16 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             tags = recipeDiet,
             values = calc.valuesPer100Cooked,
             errors = emptyMap(),
-            defaultGrams = perServingGrams
+            defaultGrams = perServingGrams,
+            recipeMeta = metaJson
         )
 
         _ui.update { s ->
-            val nextCustom = listOf(item) + s.customFoods
+            val nextCustom = if (editingCode != null && s.customFoods.any { it.code == editingCode }) {
+                s.customFoods.map { if (it.code == editingCode) item else it }
+            } else {
+                listOf(item) + s.customFoods
+            }
             repo.saveCustomFoods(nextCustom); scheduleAutoDriveSync()
             val merged = buildList {
                 addAll(nextCustom)
