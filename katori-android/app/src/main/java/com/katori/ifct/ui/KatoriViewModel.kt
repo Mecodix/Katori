@@ -512,11 +512,11 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         )
         val perServingGrams = calc.perServingGrams
 
-        val tagsLower = ingredients.map { it.first.tags.lowercase(Locale.US) }
+        val ingDiets = ingredients.map { IfctMath.getDietLabel(it.first.tags) }
         val recipeDiet = when {
-            tagsLower.any { "nonveg" in it || "meat" in it || "poultry" in it } -> "nonveg"
-            tagsLower.any { "fish" in it || "seafood" in it } -> "fishetarian"
-            tagsLower.any { "egg" in it } -> "eggetarian"
+            "Meat" in ingDiets -> "nonveg"
+            "Fish" in ingDiets -> "fishetarian"
+            "Egg" in ingDiets -> "eggetarian"
             else -> "vegetarian veg"
         }
 
