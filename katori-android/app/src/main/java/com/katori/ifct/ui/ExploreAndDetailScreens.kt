@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -160,7 +161,7 @@ fun ThaliDetailScreen(
             Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
                 SubRouteHeader(
                     title = "Full Day Nutrition",
-                    subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal   ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else "${ui.thali.size} foods logged   ${IfctConstants.rdaStandardMeta(ui.rdaStandard).shortLabel}",
+                    subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal, ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else "${ui.thali.size} foods logged, ${IfctConstants.rdaStandardMeta(ui.rdaStandard).shortLabel}",
                     onBack = { vm.navigateBack() }
                 )
             }
@@ -171,7 +172,7 @@ fun ThaliDetailScreen(
             LazyColumn(
                 state = detailListState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 8.dp, bottom = navBottom + 36.dp)
+                contentPadding = PaddingValues(top = 14.dp, bottom = navBottom + 40.dp)
             ) {
 
         // Open-canvas Hero synced with Daily Thali (same Fraunces + / target kcal + functional steaming bowl)
@@ -206,10 +207,30 @@ fun ThaliDetailScreen(
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
-                        FoodMetaText(
-                            items = listOf("Micronutrients ${ui.microScorePct}% (${ui.microsMetCount}/$totalMicros)")
-                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Micronutrients ",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.5.sp,
+                                color = p.inkSub
+                            )
+                            Text(
+                                text = "${ui.microScorePct}%",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp,
+                                color = p.ink
+                            )
+                            Text(
+                                text = " (${ui.microsMetCount}/$totalMicros)",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.5.sp,
+                                color = p.inkSub
+                            )
+                        }
                     }
                     KatoriBowlArc(
                         protPct = pPct,
@@ -221,10 +242,10 @@ fun ThaliDetailScreen(
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(22.dp))
                 MacroHairlineStrip(protG, pPct, carbG, cPct, fatG, fPct)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.75.dp, color = p.sep)
         }
 
@@ -248,7 +269,7 @@ fun ThaliDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { insightsExpanded = !insightsExpanded }
-                            .padding(vertical = 13.dp),
+                            .padding(vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
@@ -268,11 +289,14 @@ fun ThaliDetailScreen(
                                 color = p.ink
                             )
                             if (!insightsExpanded) {
+                                val firstTitle = ui.bioNudges.first().title.substringBefore(" (")
+                                val previewText = if (ui.bioNudges.size == 1) firstTitle else "$firstTitle + ${ui.bioNudges.size - 1} more"
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = ui.bioNudges.joinToString(", ") { it.title },
+                                    text = previewText,
                                     fontFamily = KatoriFonts.Manrope,
                                     fontSize = 12.5.sp,
-                                    color = p.inkDim,
+                                    color = p.inkSub,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -338,7 +362,7 @@ fun ThaliDetailScreen(
 
         item(key = "detail_ratios") {
             RatioHorizontalStrip(ui.thaliRatios, horizontalPadding = 20.dp)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(22.dp))
         }
 
         // Edge-to-Edge Full-Width Nutrient Ledger (Zero side borders!)
@@ -1210,9 +1234,10 @@ fun SubRouteHeader(
 fun RatioHorizontalStrip(ratios: List<RatioCardData>, horizontalPadding: Dp = 0.dp) {
     val p = LocalKatoriPalette.current
     if (ratios.isEmpty()) return
+    Box(modifier = Modifier.fillMaxWidth()) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 14.dp),
+        contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding + 16.dp, top = 18.dp, bottom = 18.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         itemsIndexed(ratios, key = { _, r -> r.label }) { idx, r ->
@@ -1265,6 +1290,14 @@ fun RatioHorizontalStrip(ratios: List<RatioCardData>, horizontalPadding: Dp = 0.
             }
         }
     }
+    Box(
+        modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .width(28.dp)
+            .height(78.dp)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent, p.bg)))
+    )
+    }
 }
 
 /**
@@ -1283,7 +1316,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
     onToggleChapter: (String) -> Unit,
     onTapNutrient: (String) -> Unit
 ) {
-    for (ch: ChapterSpec in IfctConstants.CHAPTERS) {
+    IfctConstants.CHAPTERS.forEachIndexed { chIdx, ch ->
         val chNutrients = (db.nutrientsByChapter[ch.id] ?: emptyList())
             .filter { it.code !in IfctConstants.HIDDEN_AGGREGATE_CODES }
         val nonZero = chNutrients.count { getValue(it.code) > 0.0 }
@@ -1299,12 +1332,15 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
             )
 
             Column(modifier = Modifier.fillMaxWidth()) {
+                if (chIdx > 0) {
+                    Spacer(Modifier.height(10.dp))
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(p.tonal1)
                         .clickable { onToggleChapter(ch.id) }
-                        .padding(horizontal = 20.dp, vertical = 13.dp),
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1356,7 +1392,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                         .animateItem()
                         .clickable { onTapNutrient(meta.code) }
                 ) {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                         NutrientMetricRow(
                             meta = meta,
                             rawVal = getValue(meta.code),
@@ -1511,7 +1547,8 @@ fun NutrientMetricRow(
                     text = annotatedAmount,
                     fontFamily = KatoriFonts.Mono,
                     fontSize = 12.5.sp,
-                    letterSpacing = (-0.3).sp
+                    letterSpacing = (-0.3).sp,
+                    modifier = Modifier.padding(start = if (indentDepth > 0) 19.dp else 0.dp)
                 )
             }
 
