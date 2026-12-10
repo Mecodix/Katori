@@ -20,6 +20,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -1715,7 +1716,7 @@ private fun EmptyChickKatoriState(
         Spacer(Modifier.height(10.dp))
         Text(
             text = headline,
-            fontFamily = KatoriFonts.Newsreader,
+            fontFamily = KatoriFonts.Signature,
             fontWeight = FontWeight.Medium,
             fontSize = 21.sp,
             color = p.ink,
