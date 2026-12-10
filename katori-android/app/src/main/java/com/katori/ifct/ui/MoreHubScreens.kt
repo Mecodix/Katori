@@ -319,8 +319,9 @@ fun MoreHubScreen(
                                 }
                             }
 
-                            // Crisp 7-Day Mini Sparkline
+                            // Honest 7-Day Mini Sparkline (real bars when logged, flat stubs for empty days)
                             val pts = ui.trendsSummary.points.takeLast(7)
+                            val anyLogged = ui.trendsSummary.daysLogged > 0
                             val maxK = maxOf(targets.kcalTarget, pts.maxOfOrNull { it.kcal } ?: targets.kcalTarget).coerceAtLeast(500)
                             val ghost = listOf(0.28f, 0.52f, 0.40f, 0.72f, 0.58f, 0.36f, 0.78f)
                             Canvas(modifier = Modifier.width(104.dp).height(46.dp)) {
@@ -328,16 +329,18 @@ fun MoreHubScreen(
                                 val slot = size.width / count
                                 val bw = 7.dp.toPx()
                                 val rad = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx())
+                                val stubH = 4.dp.toPx()
+                                val emptyCol = if (p.isDark) Color(0xFF2B2926) else p.track
                                 for (i in 0 until count) {
                                     val pt = pts.getOrNull(i)
                                     val left = i * slot + (slot - bw) / 2f
                                     if (pt == null || !pt.hasData) {
-                                        val gh = size.height * ghost[i]
-                                        val ghostCol = if (p.isDark) Color(0xFF2E2C29) else p.track
-                                        drawRoundRect(ghostCol, Offset(left, size.height - gh), Size(bw, gh), rad)
+                                        val h = if (anyLogged) stubH else size.height * ghost[i]
+                                        val col = if (anyLogged) emptyCol else emptyCol.copy(alpha = 0.55f)
+                                        drawRoundRect(col, Offset(left, size.height - h), Size(bw, h), rad)
                                     } else {
-                                        val h = size.height * (pt.kcal.toFloat() / maxK.toFloat()).coerceIn(0.16f, 1f)
-                                        val col = if (i == count - 1) p.acc else p.good.copy(alpha = 0.72f)
+                                        val h = size.height * (pt.kcal.toFloat() / maxK.toFloat()).coerceIn(0.18f, 1f)
+                                        val col = if (i == count - 1) p.acc else p.good.copy(alpha = 0.78f)
                                         drawRoundRect(col, Offset(left, size.height - h), Size(bw, h), rad)
                                     }
                                 }
@@ -415,7 +418,7 @@ fun MoreHubScreen(
                                             }
                                             .padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
-                                        Text("+ Create", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
+                                        Text("+ New", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
                                     }
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -452,24 +455,34 @@ fun MoreHubScreen(
                                 }
                                 Text("${ui.db?.nutrients?.size ?: 209} Nutrients", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, color = p.inkDim)
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                listOf("protcnt" to "Protein", "fe" to "Iron", "vitc" to "Vit C", "ca" to "Calcium", "zn" to "Zinc", "fibtg" to "Fiber").forEach { (code, label) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(p.tonal2)
-                                            .clickable {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                vm.openLeaderboardForNutrient(code)
-                                            }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    ) {
-                                        Text(label, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    listOf("protcnt" to "Protein", "fe" to "Iron", "vitc" to "Vit C", "ca" to "Calcium", "zn" to "Zinc", "fibtg" to "Fiber").forEach { (code, label) ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(p.tonal2)
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    vm.openLeaderboardForNutrient(code)
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(label, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
+                                        }
                                     }
+                                    Spacer(Modifier.width(18.dp))
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .width(26.dp)
+                                        .height(32.dp)
+                                        .background(Brush.horizontalGradient(listOf(Color.Transparent, p.tonal1)))
+                                )
                             }
                         }
                     }
@@ -483,7 +496,7 @@ fun MoreHubScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     SlimUtilityRow(
                         title = "Daily Targets",
-                        value = "${String.format(Locale.US, "%,d", targets.kcalTarget)} kcal  ${targets.proteinG.roundToInt()}g P  ${IfctConstants.rdaStandardMeta(ui.rdaStandard).key.uppercase(Locale.US)}",
+                        value = "${String.format(Locale.US, "%,d", targets.kcalTarget)} kcal, ${targets.proteinG.roundToInt()}g P",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.openSubRoute(SubRoute.PROFILE)
@@ -492,7 +505,7 @@ fun MoreHubScreen(
                     HorizontalDivider(thickness = 0.75.dp, color = p.sep)
                     SlimUtilityRow(
                         title = "Appearance",
-                        value = "$modeName  $accentName",
+                        value = "$modeName, $accentName",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.toggleAppearanceSheet(true)
@@ -545,7 +558,7 @@ fun MoreHubScreen(
                         title = "Backup & Sync",
                         value = when {
                             ui.isSyncingDrive -> "Syncing…"
-                            ui.driveAutoBackupEnabled && !ui.driveLastSynced.isNullOrBlank() -> "Drive  ${ui.driveLastSynced}"
+                            ui.driveAutoBackupEnabled && !ui.driveLastSynced.isNullOrBlank() -> "Drive, ${ui.driveLastSynced}"
                             ui.driveAutoBackupEnabled -> "Drive Auto"
                             else -> "Local JSON"
                         },
@@ -557,7 +570,7 @@ fun MoreHubScreen(
                     HorizontalDivider(thickness = 0.75.dp, color = p.sep)
                     SlimUtilityRow(
                         title = "Databases & Guidelines",
-                        value = "${String.format(Locale.US, "%,d", offlineTotal)} offline  v${ui.rulesVersion}",
+                        value = "${String.format(Locale.US, "%,d", offlineTotal)} foods, v${ui.rulesVersion}",
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showDbModal = true
@@ -2738,7 +2751,9 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
                 SubRouteHeader(
                     title = "Daily Targets",
-                    subtitle = IfctConstants.rdaStandardMeta(ui.rdaStandard).let { rda -> if (bp.usePersonal) "Mifflin-St Jeor   ${rda.shortLabel}" else "${rda.label} Reference" },
+                    subtitle = IfctConstants.rdaStandardMeta(ui.rdaStandard).let { rda ->
+                        if (bp.usePersonal) "Mifflin-St Jeor, ${rda.shortLabel}" else "${rda.label} Reference"
+                    },
                     onBack = { vm.navigateBack() }
                 )
             }
@@ -2750,42 +2765,71 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 modifier = Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() },
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = navBottom + 44.dp)
             ) {
-                // 1. Option 1 Editorial Hero Block + Micro Macro Bar (Borderless on #0F0F0E)
+                // 1. Live Animated Editorial Hero + Proportional Macro Split (Borderless on #0F0F0E)
                 item(key = "prof_hero") {
                     val mKcal = (targets.proteinG * 4.0 + targets.carbsG * 4.0 + targets.fatG * 9.0).coerceAtLeast(1.0)
+                    val pPctRaw = (targets.proteinG * 4.0 / mKcal * 100.0).roundToInt()
+                    val fPctRaw = (targets.fatG * 9.0 / mKcal * 100.0).roundToInt()
+                    val cPctRaw = (100 - pPctRaw - fPctRaw).coerceAtLeast(0)
                     val pShare by animateFloatAsState((targets.proteinG * 4.0 / mKcal).toFloat().coerceIn(0.05f, 0.9f), tween(320, easing = FastOutSlowInEasing), label = "tpShare")
                     val cShare by animateFloatAsState((targets.carbsG * 4.0 / mKcal).toFloat().coerceIn(0.05f, 0.9f), tween(320, easing = FastOutSlowInEasing), label = "tcShare")
                     val fShare by animateFloatAsState((targets.fatG * 9.0 / mKcal).toFloat().coerceIn(0.05f, 0.9f), tween(320, easing = FastOutSlowInEasing), label = "tfShare")
-                    val metaStone = p.inkDim
+                    val animKcal by animateIntAsState(targets.kcalTarget, spring(dampingRatio = 0.92f, stiffness = 700f), label = "profKcal")
+                    val animProt by animateIntAsState(targets.proteinG.roundToInt(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "profProt")
+                    val animCarb by animateIntAsState(targets.carbsG.roundToInt(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "profCarb")
+                    val animFat by animateIntAsState(targets.fatG.roundToInt(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "profFat")
+                    val animFib by animateIntAsState(targets.fiberG.roundToInt(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "profFib")
+                    val deltaFromTdee = targets.kcalTarget - targets.tdee
+                    val hasManualOverride = bp.customKcal != null || bp.customProteinG != null
 
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Top Row: Hero Calorie Left + Stacked BMR / TDEE Bottom-Right
+                        // Top Row: Hero Calorie Left + Stacked BMR / TDEE Right
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    text = String.format(Locale.US, "%,d", animateIntAsState(targets.kcalTarget, tween(300, easing = KatoriEasing), label = "profKcal").value),
-                                    style = TextStyle(
-                                        fontFamily = KatoriFonts.Signature,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 42.sp,
-                                        lineHeight = 44.sp,
-                                        fontFeatureSettings = "tnum",
-                                        color = p.ink
+                            Column {
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(
+                                        text = String.format(Locale.US, "%,d", animKcal),
+                                        style = TextStyle(
+                                            fontFamily = KatoriFonts.Signature,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 42.sp,
+                                            lineHeight = 44.sp,
+                                            fontFeatureSettings = "tnum",
+                                            color = p.ink
+                                        )
                                     )
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = "kcal / day",
-                                    fontFamily = KatoriFonts.Manrope,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp,
-                                    color = p.inkDim,
-                                    modifier = Modifier.padding(bottom = 7.dp)
-                                )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "kcal / day",
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                        color = p.inkDim,
+                                        modifier = Modifier.padding(bottom = 7.dp)
+                                    )
+                                }
+                                if (bp.usePersonal && (deltaFromTdee != 0 || hasManualOverride)) {
+                                    Spacer(Modifier.height(4.dp))
+                                    val badgeText = when {
+                                        hasManualOverride -> "Manual override active"
+                                        deltaFromTdee < 0 -> "${String.format(Locale.US, "%,d", deltaFromTdee)} kcal/day deficit"
+                                        else -> "+${String.format(Locale.US, "%,d", deltaFromTdee)} kcal/day surplus"
+                                    }
+                                    Text(
+                                        text = badgeText,
+                                        style = TextStyle(
+                                            fontFamily = KatoriFonts.Manrope,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                            fontFeatureSettings = "tnum",
+                                            color = p.acc
+                                        )
+                                    )
+                                }
                             }
                             if (bp.usePersonal) {
                                 Column(
@@ -2799,7 +2843,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 12.5.sp,
                                             fontFeatureSettings = "tnum",
-                                            color = metaStone
+                                            color = p.inkDim
                                         )
                                     )
                                     Text(
@@ -2809,7 +2853,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 12.5.sp,
                                             fontFeatureSettings = "tnum",
-                                            color = metaStone
+                                            color = p.inkDim
                                         )
                                     )
                                 }
@@ -2818,7 +2862,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 
                         Spacer(Modifier.height(14.dp))
 
-                        // Middle 4dp Proportional Stacked Macro Bar (Sage + Periwinkle + Warm Clay)
+                        // 4dp Proportional Stacked Macro Bar
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2833,16 +2877,16 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 
                         Spacer(Modifier.height(12.dp))
 
-                        // Bottom 4 Edge-to-Edge Evenly Spaced Macro Columns
+                        // 4 Edge-to-Edge Macro Columns with % Share
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             listOf(
-                                Triple("${targets.proteinG.roundToInt()}g", "Protein", p.mProt),
-                                Triple("${targets.carbsG.roundToInt()}g", "Carbs", p.mCarb),
-                                Triple("${targets.fatG.roundToInt()}g", "Fat", p.mFat),
-                                Triple("${targets.fiberG.roundToInt()}g", "Fiber", null)
+                                Triple("${animProt}g", "Protein $pPctRaw%", p.mProt),
+                                Triple("${animCarb}g", "Carbs $cPctRaw%", p.mCarb),
+                                Triple("${animFat}g", "Fat $fPctRaw%", p.mFat),
+                                Triple("${animFib}g", "Fiber", null)
                             ).forEachIndexed { idx, (gramsLabel, nameLabel, dotCol) ->
                                 Column(
                                     horizontalAlignment = when (idx) {
@@ -2856,7 +2900,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         style = TextStyle(
                                             fontFamily = KatoriFonts.Manrope,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
+                                            fontSize = 14.5.sp,
                                             fontFeatureSettings = "tnum",
                                             color = p.ink
                                         )
@@ -2868,17 +2912,22 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         }
                                         Text(
                                             text = nameLabel,
-                                            fontFamily = KatoriFonts.Manrope,
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 12.5.sp,
-                                            color = p.inkDim
+                                            style = TextStyle(
+                                                fontFamily = KatoriFonts.Manrope,
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 12.sp,
+                                                fontFeatureSettings = "tnum",
+                                                color = p.inkDim
+                                            )
                                         )
                                     }
                                 }
                             }
                         }
 
-                        Spacer(Modifier.height(20.dp))
+                        Spacer(Modifier.height(18.dp))
+                        HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                        Spacer(Modifier.height(18.dp))
 
                         // Mode Switcher: Personal | ICMR Presets
                         CustomSegmentedTrack(
@@ -2889,93 +2938,20 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 vm.updateBodyProfile { it.copy(usePersonal = idx == 0) }
                             }
                         )
-                        Spacer(Modifier.height(20.dp))
-
-                        // Sleek Borderless Micronutrient RDA Standard Picker
-                        run {
-                            val curRda = IfctConstants.rdaStandardMeta(ui.rdaStandard)
-                            var rdaMenuOpen by remember { mutableStateOf(false) }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(50.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(p.tonal1)
-                                    .clickable { rdaMenuOpen = true }
-                                    .padding(horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Micronutrient RDA",
-                                    fontFamily = KatoriFonts.Manrope,
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 14.sp,
-                                    color = p.inkSub
-                                )
-                                Box {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = curRda.label,
-                                            fontFamily = KatoriFonts.Manrope,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 14.sp,
-                                            color = p.acc
-                                        )
-                                        Icon(Icons.Rounded.ExpandMore, "Select RDA standard", tint = p.inkDim, modifier = Modifier.size(18.dp))
-                                    }
-                                    DropdownMenu(
-                                        expanded = rdaMenuOpen,
-                                        onDismissRequest = { rdaMenuOpen = false },
-                                        containerColor = p.tonal2,
-                                        shape = RoundedCornerShape(14.dp)
-                                    ) {
-                                        IfctConstants.RDA_STANDARDS.forEach { std ->
-                                            val sel = ui.rdaStandard == std.key
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Column {
-                                                        Text(
-                                                            text = std.label,
-                                                            fontFamily = KatoriFonts.Manrope,
-                                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold,
-                                                            fontSize = 14.sp,
-                                                            color = if (sel) p.acc else p.ink
-                                                        )
-                                                        Text(
-                                                            text = std.desc,
-                                                            fontFamily = KatoriFonts.Manrope,
-                                                            fontSize = 12.5.sp,
-                                                            color = p.inkDim
-                                                        )
-                                                    }
-                                                },
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    vm.setRdaStandard(std.key)
-                                                    rdaMenuOpen = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(18.dp))
                     }
                 }
 
                 if (bp.usePersonal) {
-                    // 2A. COMPACT PERSONAL CALCULATOR
+                    // 2A. MODERN PERSONAL CALCULATOR (Logical Flow: Body & Activity -> Goal & Protein -> Guidelines & Override)
                     item(key = "prof_personal_body") {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            // Biological Sex
+                            // SECTION 1: BODY & ACTIVITY
+                            Text("BODY & ACTIVITY", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
+
                             CustomSegmentedTrack(
                                 options = listOf("Male" to null, "Female" to null),
                                 selectedIndex = if (bp.sex == "female") 1 else 0,
@@ -2985,7 +2961,6 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 }
                             )
 
-                            // Balanced 3-Column Compact Body Metrics Row (Age | Height | Weight)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MetricTilePill(
                                     label = "Age",
@@ -3031,103 +3006,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 )
                             }
 
-                            // Calorie Goal + Conditional Weekly Pace (revealed smoothly for Fat Loss / Gain)
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("CALORIE GOAL", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
-                                val goals = listOf("lose" to "Fat Loss", "maintain" to "Maintain", "gain" to "Gain")
-                                val gIdx = goals.indexOfFirst { it.first == bp.goal }.let { if (it >= 0) it else 1 }
-                                CustomSegmentedTrack(
-                                    options = goals.map { it.second to null },
-                                    selectedIndex = gIdx,
-                                    onSelect = { idx ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val nextGoal = goals[idx].first
-                                        val defaultPace = if (nextGoal == "lose") 0.5 else 0.2
-                                        vm.updateBodyProfile { it.copy(goal = nextGoal, paceKgPerWeek = defaultPace) }
-                                    }
-                                )
-
-                                androidx.compose.animation.AnimatedVisibility(
-                                    visible = bp.goal != "maintain",
-                                    enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
-                                    exit = fadeOut(tween(130)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
-                                ) {
-                                    val paceOptions = if (bp.goal == "lose") {
-                                        listOf(0.25 to "−0.25 kg/wk", 0.5 to "−0.5 kg/wk", 0.75 to "−0.75 kg/wk")
-                                    } else {
-                                        listOf(0.2 to "+0.2 kg/wk", 0.35 to "+0.35 kg/wk", 0.5 to "+0.5 kg/wk")
-                                    }
-                                    val pIdx = paceOptions.indices.minByOrNull { kotlin.math.abs(paceOptions[it].first - bp.paceKgPerWeek) } ?: 0
-                                    Column(
-                                        modifier = Modifier.padding(top = 4.dp),
-                                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        val deltaKcal = (paceOptions[pIdx].first * 1100.0).roundToInt()
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text("WEEKLY PACE", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
-                                            Text(
-                                                text = if (bp.goal == "lose") "−$deltaKcal kcal/day" else "+$deltaKcal kcal/day",
-                                                fontFamily = KatoriFonts.Manrope,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 12.5.sp,
-                                                color = p.acc
-                                            )
-                                        }
-                                        CustomSegmentedTrack(
-                                            options = paceOptions.map { it.second to null },
-                                            selectedIndex = pIdx,
-                                            onSelect = { idx ->
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                vm.updateBodyProfile { it.copy(paceKgPerWeek = paceOptions[idx].first) }
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Independent Protein Priority (Training / Body-Composition Goal)
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                val protTiers = listOf(
-                                    Triple("baseline", "Baseline", "0.83 g/kg — ICMR-NIN / WHO minimum RDA"),
-                                    Triple("active", "Active", "1.2 g/kg — General fitness & endurance"),
-                                    Triple("muscle", "Muscle", "1.6 g/kg — Resistance training (Morton et al.)"),
-                                    Triple("cut", "High", "2.0 g/kg — Lean athletes / hard cut")
-                                )
-                                val ptIdx = protTiers.indexOfFirst { it.first == bp.proteinTier }.let { if (it >= 0) it else 1 }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("PROTEIN TARGET", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
-                                    Text(
-                                        text = "${String.format(Locale.US, "%.2f", targets.proteinPerKgUsed).trimEnd('0').trimEnd('.')} g/kg",
-                                        fontFamily = KatoriFonts.Manrope,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.5.sp,
-                                        color = p.acc
-                                    )
-                                }
-                                CustomSegmentedTrack(
-                                    options = protTiers.map { it.second to null },
-                                    selectedIndex = ptIdx,
-                                    onSelect = { idx ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        vm.updateBodyProfile { it.copy(proteinTier = protTiers[idx].first) }
-                                    }
-                                )
-                                Text(
-                                    text = protTiers[ptIdx].third,
-                                    fontFamily = KatoriFonts.Manrope,
-                                    fontSize = 12.5.sp,
-                                    color = p.inkDim
-                                )
-                            }
-
-                            // Sleek Borderless Inline Activity Level Picker
+                            // Activity Level (drives TDEE directly)
                             run {
                                 val activities = listOf(
                                     Triple("sedentary", "Sedentary", "Desk job, minimal exercise"),
@@ -3139,11 +3018,11 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 val pals = listOf("1.2×", "1.38×", "1.55×", "1.73×", "1.9×")
                                 val curIdx = activities.indexOfFirst { it.first == bp.activity }.let { if (it >= 0) it else 2 }
                                 var actMenuOpen by remember { mutableStateOf(false) }
-                                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(50.dp)
+                                            .height(48.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(p.tonal1)
                                             .clickable { actMenuOpen = true }
@@ -3161,7 +3040,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Box {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(7.dp)
                                             ) {
                                                 Text(
                                                     text = activities[curIdx].second,
@@ -3173,7 +3052,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                 Text(
                                                     text = pals[curIdx],
                                                     fontFamily = KatoriFonts.Mono,
-                                                    fontSize = 12.5.sp,
+                                                    fontSize = 12.sp,
                                                     letterSpacing = (-0.3).sp,
                                                     color = p.inkDim
                                                 )
@@ -3233,24 +3112,204 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = activities[curIdx].third,
                                         fontFamily = KatoriFonts.Manrope,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 12.sp,
                                         color = p.inkDim
                                     )
                                 }
                             }
 
-                            // Slim Collapsible Manual Override
+                            HorizontalDivider(thickness = 0.75.dp, color = p.sep, modifier = Modifier.padding(vertical = 4.dp))
+
+                            // SECTION 2: GOAL & PROTEIN
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("CALORIE GOAL", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
+                                val goals = listOf("lose" to "Fat Loss", "maintain" to "Maintain", "gain" to "Gain")
+                                val gIdx = goals.indexOfFirst { it.first == bp.goal }.let { if (it >= 0) it else 1 }
+                                CustomSegmentedTrack(
+                                    options = goals.map { it.second to null },
+                                    selectedIndex = gIdx,
+                                    onSelect = { idx ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val nextGoal = goals[idx].first
+                                        val defaultPace = if (nextGoal == "lose") 0.5 else 0.2
+                                        vm.updateBodyProfile { it.copy(goal = nextGoal, paceKgPerWeek = defaultPace) }
+                                    }
+                                )
+
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = bp.goal != "maintain",
+                                    enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
+                                    exit = fadeOut(tween(130)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+                                ) {
+                                    val paceOptions = if (bp.goal == "lose") {
+                                        listOf(0.25 to "−0.25 kg/wk", 0.5 to "−0.5 kg/wk", 0.75 to "−0.75 kg/wk")
+                                    } else {
+                                        listOf(0.2 to "+0.2 kg/wk", 0.35 to "+0.35 kg/wk", 0.5 to "+0.5 kg/wk")
+                                    }
+                                    val pIdx = paceOptions.indices.minByOrNull { kotlin.math.abs(paceOptions[it].first - bp.paceKgPerWeek) } ?: 0
+                                    Column(
+                                        modifier = Modifier.padding(top = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        val deltaKcal = (paceOptions[pIdx].first * 1100.0).roundToInt()
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text("WEEKLY PACE", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                                            Text(
+                                                text = if (bp.goal == "lose") "−$deltaKcal kcal/day" else "+$deltaKcal kcal/day",
+                                                style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.acc)
+                                            )
+                                        }
+                                        CustomSegmentedTrack(
+                                            options = paceOptions.map { it.second to null },
+                                            selectedIndex = pIdx,
+                                            onSelect = { idx ->
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                vm.updateBodyProfile { it.copy(paceKgPerWeek = paceOptions[idx].first) }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val protTiers = listOf(
+                                    Triple("baseline", "Baseline", "0.83 g/kg — ICMR-NIN / WHO minimum RDA"),
+                                    Triple("active", "Active", "1.2 g/kg — General fitness & endurance"),
+                                    Triple("muscle", "Muscle", "1.6 g/kg — Resistance training (Morton et al.)"),
+                                    Triple("cut", "High", "2.0 g/kg — Lean athletes / hard cut")
+                                )
+                                val ptIdx = protTiers.indexOfFirst { it.first == bp.proteinTier }.let { if (it >= 0) it else 1 }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("PROTEIN TARGET", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
+                                    Text(
+                                        text = "${String.format(Locale.US, "%.2f", targets.proteinPerKgUsed).trimEnd('0').trimEnd('.')} g/kg",
+                                        style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.acc)
+                                    )
+                                }
+                                CustomSegmentedTrack(
+                                    options = protTiers.map { it.second to null },
+                                    selectedIndex = ptIdx,
+                                    onSelect = { idx ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.updateBodyProfile { it.copy(proteinTier = protTiers[idx].first) }
+                                    }
+                                )
+                                Text(
+                                    text = protTiers[ptIdx].third,
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontSize = 12.sp,
+                                    color = p.inkDim
+                                )
+                            }
+
+                            HorizontalDivider(thickness = 0.75.dp, color = p.sep, modifier = Modifier.padding(top = 4.dp))
+
+                            // SECTION 3: FLAT HAIRLINE ROWS (Micronutrient RDA + Manual Override)
                             Column(modifier = Modifier.fillMaxWidth()) {
+                                val curRda = IfctConstants.rdaStandardMeta(ui.rdaStandard)
+                                var rdaMenuOpen by remember { mutableStateOf(false) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .clickable { rdaMenuOpen = true },
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Micronutrient RDA",
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        color = p.ink
+                                    )
+                                    Box {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text(
+                                                text = curRda.label,
+                                                fontFamily = KatoriFonts.Manrope,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 13.5.sp,
+                                                color = p.acc
+                                            )
+                                            Icon(Icons.Rounded.ExpandMore, "Select RDA standard", tint = p.inkDim, modifier = Modifier.size(18.dp))
+                                        }
+                                        DropdownMenu(
+                                            expanded = rdaMenuOpen,
+                                            onDismissRequest = { rdaMenuOpen = false },
+                                            containerColor = p.tonal2,
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            IfctConstants.RDA_STANDARDS.forEach { std ->
+                                                val sel = ui.rdaStandard == std.key
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Column {
+                                                            Text(
+                                                                text = std.label,
+                                                                fontFamily = KatoriFonts.Manrope,
+                                                                fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold,
+                                                                fontSize = 14.sp,
+                                                                color = if (sel) p.acc else p.ink
+                                                            )
+                                                            Text(
+                                                                text = std.desc,
+                                                                fontFamily = KatoriFonts.Manrope,
+                                                                fontSize = 12.5.sp,
+                                                                color = p.inkDim
+                                                            )
+                                                        }
+                                                    },
+                                                    trailingIcon = if (sel) {
+                                                        { Icon(Icons.Rounded.Check, null, tint = p.acc, modifier = Modifier.size(16.dp)) }
+                                                    } else null,
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        vm.setRdaStandard(std.key)
+                                                        rdaMenuOpen = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+
+                                // Collapsible Manual Override
+                                val hasOverride = bp.customKcal != null || bp.customProteinG != null
                                 val chevRot by animateFloatAsState(if (showOverride) 180f else 0f, tween(200), label = "ovChev")
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { showOverride = !showOverride }
-                                        .padding(vertical = 8.dp),
+                                        .height(50.dp)
+                                        .clickable { showOverride = !showOverride },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Manual Override", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.inkSub)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Manual Override", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
+                                        if (hasOverride) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(p.accBg)
+                                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("Active", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = p.acc)
+                                            }
+                                        }
+                                    }
                                     Icon(Icons.Rounded.ExpandMore, null, tint = p.inkDim, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevRot })
                                 }
                                 androidx.compose.animation.AnimatedVisibility(
@@ -3258,43 +3317,114 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
                                     exit = fadeOut(tween(130)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        CompactNumPill(
-                                            label = "Calories",
-                                            value = customKcalText,
-                                            placeholder = "Auto",
-                                            unit = "kcal",
-                                            onChange = { raw ->
-                                                val f = raw.filter { it.isDigit() }.take(4)
-                                                customKcalText = f
-                                                vm.updateBodyProfile { it.copy(customKcal = f.toIntOrNull()?.takeIf { v -> v >= 1000 }) }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        CompactNumPill(
-                                            label = "Protein",
-                                            value = customProtText,
-                                            placeholder = "Auto",
-                                            unit = "g",
-                                            onChange = { raw ->
-                                                val f = raw.filter { it.isDigit() }.take(3)
-                                                customProtText = f
-                                                vm.updateBodyProfile { it.copy(customProteinG = f.toIntOrNull()?.takeIf { v -> v >= 35 }) }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            CompactNumPill(
+                                                label = "Calories",
+                                                value = customKcalText,
+                                                placeholder = "Auto",
+                                                unit = "kcal",
+                                                onChange = { raw ->
+                                                    val f = raw.filter { it.isDigit() }.take(4)
+                                                    customKcalText = f
+                                                    vm.updateBodyProfile { it.copy(customKcal = f.toIntOrNull()?.takeIf { v -> v >= 1000 }) }
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            CompactNumPill(
+                                                label = "Protein",
+                                                value = customProtText,
+                                                placeholder = "Auto",
+                                                unit = "g",
+                                                onChange = { raw ->
+                                                    val f = raw.filter { it.isDigit() }.take(3)
+                                                    customProtText = f
+                                                    vm.updateBodyProfile { it.copy(customProteinG = f.toIntOrNull()?.takeIf { v -> v >= 35 }) }
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        if (hasOverride) {
+                                            Text(
+                                                text = "Reset to Auto",
+                                                fontFamily = KatoriFonts.Manrope,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 12.5.sp,
+                                                color = p.acc,
+                                                modifier = Modifier
+                                                    .align(Alignment.End)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clickable {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        customKcalText = ""
+                                                        customProtText = ""
+                                                        vm.updateBodyProfile { it.copy(customKcal = null, customProteinG = null) }
+                                                    }
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 } else {
-                    // 2B. ICMR-NIN 2020 PRESETS
-                    item(key = "prof_icmr_hdr") {
-                        HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                    // 2B. ICMR-NIN PRESETS + MICRONUTRIENT RDA ROW
+                    item(key = "prof_icmr_rda") {
+                        val curRda = IfctConstants.rdaStandardMeta(ui.rdaStandard)
+                        var rdaMenuOpen by remember { mutableStateOf(false) }
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .clickable { rdaMenuOpen = true },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Micronutrient RDA", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
+                                Box {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(curRda.label, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
+                                        Icon(Icons.Rounded.ExpandMore, "Select RDA standard", tint = p.inkDim, modifier = Modifier.size(18.dp))
+                                    }
+                                    DropdownMenu(
+                                        expanded = rdaMenuOpen,
+                                        onDismissRequest = { rdaMenuOpen = false },
+                                        containerColor = p.tonal2,
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        IfctConstants.RDA_STANDARDS.forEach { std ->
+                                            val sel = ui.rdaStandard == std.key
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Column {
+                                                        Text(std.label, fontFamily = KatoriFonts.Manrope, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp, color = if (sel) p.acc else p.ink)
+                                                        Text(std.desc, fontFamily = KatoriFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim)
+                                                    }
+                                                },
+                                                trailingIcon = if (sel) {
+                                                    { Icon(Icons.Rounded.Check, null, tint = p.acc, modifier = Modifier.size(16.dp)) }
+                                                } else null,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    vm.setRdaStandard(std.key)
+                                                    rdaMenuOpen = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                        }
                     }
                     items(IfctConstants.ICMR_PROFILES, key = { "prof_${it.key}" }) { prof ->
                         val selected = ui.profileKey == prof.key
