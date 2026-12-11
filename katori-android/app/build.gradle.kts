@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.katori.ifct"
+    namespace = "com.niva"
     compileSdk = 35
 
     defaultConfig {

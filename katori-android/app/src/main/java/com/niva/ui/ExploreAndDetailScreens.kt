@@ -1,4 +1,4 @@
-package com.katori.ifct.ui
+package com.niva.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -82,21 +82,21 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.katori.ifct.model.ChapterSpec
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.IfctConstants
-import com.katori.ifct.model.IfctDatabase
-import com.katori.ifct.model.IfctMath
-import com.katori.ifct.model.NutrientMeta
-import com.katori.ifct.model.RatioCardData
-import com.katori.ifct.ui.theme.FoodMetaText
-import com.katori.ifct.ui.theme.KatoriBowlArc
-import com.katori.ifct.ui.theme.KatoriChip
-import com.katori.ifct.ui.theme.KatoriEasing
-import com.katori.ifct.ui.theme.KatoriFonts
-import com.katori.ifct.ui.theme.KatoriSurface
-import com.katori.ifct.ui.theme.LocalKatoriPalette
-import com.katori.ifct.ui.theme.TopScrollFade
+import com.niva.model.ChapterSpec
+import com.niva.model.FoodItem
+import com.niva.model.IfctConstants
+import com.niva.model.IfctDatabase
+import com.niva.model.IfctMath
+import com.niva.model.NutrientMeta
+import com.niva.model.RatioCardData
+import com.niva.ui.theme.FoodMetaText
+import com.niva.ui.theme.NivaBowlArc
+import com.niva.ui.theme.NivaChip
+import com.niva.ui.theme.NivaEasing
+import com.niva.ui.theme.NivaFonts
+import com.niva.ui.theme.NivaSurface
+import com.niva.ui.theme.LocalNivaPalette
+import com.niva.ui.theme.TopScrollFade
 import java.util.Locale
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -118,10 +118,10 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun ThaliDetailScreen(
-    ui: KatoriUiState,
-    vm: KatoriViewModel
+    ui: NivaUiState,
+    vm: NivaViewModel
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val db = ui.db ?: return
     var expandedNutrientCode by remember { mutableStateOf<String?>(null) }
 
@@ -190,7 +190,7 @@ fun ThaliDetailScreen(
                             Text(
                                 text = String.format(Locale.US, "%,d", totalKcal),
                                 style = TextStyle(
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 44.sp,
                                     lineHeight = 46.sp,
@@ -202,7 +202,7 @@ fun ThaliDetailScreen(
                             Spacer(Modifier.width(7.dp))
                             Text(
                                 text = "/ ${String.format(Locale.US, "%,d", kcalTarget)} kcal",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                                 color = p.inkDim,
@@ -213,28 +213,28 @@ fun ThaliDetailScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "Micronutrients ",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 13.5.sp,
                                 color = p.inkSub
                             )
                             Text(
                                 text = "${ui.microScorePct}%",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
                                 color = p.ink
                             )
                             Text(
                                 text = " (${ui.microsMetCount}/$totalMicros)",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 13.5.sp,
                                 color = p.inkSub
                             )
                         }
                     }
-                    KatoriBowlArc(
+                    NivaBowlArc(
                         protPct = pPct,
                         carbPct = cPct,
                         fatPct = fPct,
@@ -285,7 +285,7 @@ fun ThaliDetailScreen(
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 text = headerTitle,
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = p.ink
@@ -296,7 +296,7 @@ fun ThaliDetailScreen(
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = previewText,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontSize = 12.5.sp,
                                     color = p.inkSub,
                                     maxLines = 1,
@@ -339,7 +339,7 @@ fun ThaliDetailScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = nudge.title,
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.5.sp,
                                             color = barColor
@@ -347,7 +347,7 @@ fun ThaliDetailScreen(
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             text = nudge.body,
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontSize = 13.5.sp,
                                             lineHeight = 17.sp,
                                             color = p.inkSub
@@ -398,11 +398,11 @@ fun ThaliDetailScreen(
 @Composable
 private fun InlineNutrientContributors(
     meta: NutrientMeta,
-    ui: KatoriUiState,
+    ui: NivaUiState,
     onInspectFood: (FoodItem, Int) -> Unit,
     onOpenLeaderboard: () -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val totalVal = ui.thaliTotals[meta.code] ?: 0.0
     val contributors = remember(meta.code, ui.thali) {
         ui.thali.mapNotNull { entry ->
@@ -433,7 +433,7 @@ private fun InlineNutrientContributors(
         ) {
             Text(
                 text = "SOURCES IN YOUR DAY",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 11.sp,
                 letterSpacing = 0.8.sp,
@@ -441,7 +441,7 @@ private fun InlineNutrientContributors(
             )
             Text(
                 text = "Top Foods →",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.5.sp,
                 color = p.acc,
@@ -455,7 +455,7 @@ private fun InlineNutrientContributors(
         if (contributors.isEmpty()) {
             Text(
                 text = "None of your logged foods contain this nutrient.",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontSize = 13.sp,
                 color = p.inkSub
             )
@@ -486,7 +486,7 @@ private fun InlineNutrientContributors(
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
                                     text = food.name,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.5.sp,
                                     color = p.ink,
@@ -501,7 +501,7 @@ private fun InlineNutrientContributors(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = shareLabel,
-                                    fontFamily = KatoriFonts.Mono,
+                                    fontFamily = NivaFonts.Mono,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                     letterSpacing = (-0.3).sp,
@@ -549,11 +549,11 @@ private fun InlineNutrientContributors(
  */
 @Composable
 fun ExploreScreen(
-    ui: KatoriUiState,
-    vm: KatoriViewModel,
+    ui: NivaUiState,
+    vm: NivaViewModel,
     bottomPadding: PaddingValues
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val listState = rememberLazyListState()
@@ -570,7 +570,7 @@ fun ExploreScreen(
     val energyRaw = IfctMath.scaledValue(food, "enerc", ui.grams).coerceAtLeast(0.0)
     val animEnergyRaw: Float by animateFloatAsState(
         targetValue = energyRaw.toFloat(),
-        animationSpec = tween(durationMillis = 250, easing = KatoriEasing),
+        animationSpec = tween(durationMillis = 250, easing = NivaEasing),
         label = "expEnergyRaw"
     )
     val safeAnimEnergy = animEnergyRaw.toDouble().coerceAtLeast(0.0)
@@ -670,7 +670,7 @@ fun ExploreScreen(
                     ) {
                         Text(
                             text = cleanEyebrow,
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             letterSpacing = 0.8.sp,
@@ -681,7 +681,7 @@ fun ExploreScreen(
                         )
                         Text(
                             text = IfctMath.getDietLabel(food.tags).uppercase(Locale.US),
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.5.sp,
                             letterSpacing = 0.8.sp,
@@ -717,7 +717,7 @@ fun ExploreScreen(
                             animationSpec = tween(200, easing = FastOutSlowInEasing),
                             label = "logChipInk"
                         )
-                        KatoriChip(
+                        NivaChip(
                             backgroundColor = chipBg,
                             onClick = {
                                 focusManager.clearFocus()
@@ -739,7 +739,7 @@ fun ExploreScreen(
                                 Text(
                                     text = if (changed) "Update ${IfctMath.formatQuantity(food, ui.grams)}" else "Logged ${IfctMath.formatQuantity(food, existingEntry.grams)}",
                                     style = TextStyle(
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 12.5.sp,
                                         fontFeatureSettings = "tnum",
@@ -749,7 +749,7 @@ fun ExploreScreen(
                             }
                         }
                     } else {
-                        KatoriChip(
+                        NivaChip(
                             active = true,
                             onClick = {
                                 focusManager.clearFocus()
@@ -760,7 +760,7 @@ fun ExploreScreen(
                         ) {
                             Text(
                                 text = "+ Log",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 13.5.sp,
                                 color = p.accInk,
@@ -785,7 +785,7 @@ fun ExploreScreen(
                             val qualPart = food.name.substring(splitIdx)
                             withStyle(
                                 SpanStyle(
-                                    fontFamily = KatoriFonts.Signature,
+                                    fontFamily = NivaFonts.Signature,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 26.sp,
                                     color = p.ink
@@ -794,7 +794,7 @@ fun ExploreScreen(
                             if (parenIdx > 0) append(" ")
                             withStyle(
                                 SpanStyle(
-                                    fontFamily = KatoriFonts.Signature,
+                                    fontFamily = NivaFonts.Signature,
                                     fontWeight = FontWeight.Normal,
                                     fontSize = 18.sp,
                                     color = p.inkDim
@@ -803,7 +803,7 @@ fun ExploreScreen(
                         } else {
                             withStyle(
                                 SpanStyle(
-                                    fontFamily = KatoriFonts.Signature,
+                                    fontFamily = NivaFonts.Signature,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 26.sp,
                                     color = p.ink
@@ -835,7 +835,7 @@ fun ExploreScreen(
                                 ) {
                                     Text(
                                         text = "${rn.language}: ${rn.name}",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 12.5.sp,
                                         color = p.inkSub
                                     )
@@ -843,7 +843,7 @@ fun ExploreScreen(
                             }
                             Text(
                                 text = "Less",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
                                 color = p.acc,
@@ -856,7 +856,7 @@ fun ExploreScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = shown.joinToString(", ") { "${it.language}: ${it.name}" },
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 13.5.sp,
                                 color = p.inkSub,
                                 maxLines = 1,
@@ -867,7 +867,7 @@ fun ExploreScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = "+$remaining",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp,
                                     color = p.acc,
@@ -892,7 +892,7 @@ fun ExploreScreen(
                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     presets.forEach { preset ->
-                        KatoriChip(
+                        NivaChip(
                             active = ui.grams == preset.grams,
                             onClick = {
                                 focusManager.clearFocus()
@@ -903,7 +903,7 @@ fun ExploreScreen(
                         ) {
                             Text(
                                 text = preset.label,
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.5.sp,
                                 color = if (ui.grams == preset.grams) p.accInk else p.inkSub,
@@ -936,7 +936,7 @@ fun ExploreScreen(
             Spacer(Modifier.height(16.dp))
         }
 
-        // Open-Canvas Hero Macros (Katori Bowl Arc only — zero duplicate bar!)
+        // Open-Canvas Hero Macros (Niva Bowl Arc only — zero duplicate bar!)
         item(key = "exp_macros") {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 Row(
@@ -947,12 +947,12 @@ fun ExploreScreen(
                     Column {
                         Row(
                             verticalAlignment = Alignment.Bottom,
-                            modifier = Modifier.animateContentSize(animationSpec = tween(220, easing = KatoriEasing))
+                            modifier = Modifier.animateContentSize(animationSpec = tween(220, easing = NivaEasing))
                         ) {
                             Text(
                                 text = primaryEnergyText,
                                 style = TextStyle(
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 44.sp,
                                     lineHeight = 46.sp,
@@ -974,7 +974,7 @@ fun ExploreScreen(
                             ) {
                                 Text(
                                     text = primaryEnergyUnit,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     color = p.acc
@@ -991,19 +991,19 @@ fun ExploreScreen(
                         Text(
                             text = altEnergyText,
                             style = TextStyle(
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 13.5.sp,
                                 fontFeatureSettings = "tnum",
                                 color = p.inkSub
                             )
                         )
                     }
-                    KatoriBowlArc(pPct, cPct, fPct, macroCal > 0.0, modifier = Modifier.padding(bottom = 6.dp))
+                    NivaBowlArc(pPct, cPct, fPct, macroCal > 0.0, modifier = Modifier.padding(bottom = 6.dp))
                 }
 
-                val animExpProt: Float by animateFloatAsState(protG.toFloat().coerceAtLeast(0f), tween(250, easing = KatoriEasing), label = "expP")
-                val animExpCarb: Float by animateFloatAsState(carbG.toFloat().coerceAtLeast(0f), tween(250, easing = KatoriEasing), label = "expC")
-                val animExpFat: Float by animateFloatAsState(fatG.toFloat().coerceAtLeast(0f), tween(250, easing = KatoriEasing), label = "expF")
+                val animExpProt: Float by animateFloatAsState(protG.toFloat().coerceAtLeast(0f), tween(250, easing = NivaEasing), label = "expP")
+                val animExpCarb: Float by animateFloatAsState(carbG.toFloat().coerceAtLeast(0f), tween(250, easing = NivaEasing), label = "expC")
+                val animExpFat: Float by animateFloatAsState(fatG.toFloat().coerceAtLeast(0f), tween(250, easing = NivaEasing), label = "expF")
                 Spacer(Modifier.height(14.dp))
                 MacroHairlineStrip(
                     animExpProt.toDouble().coerceAtLeast(0.0), pPct,
@@ -1035,7 +1035,7 @@ fun ExploreScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "STANDOUT VITAMINS & MINERALS",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 12.5.sp,
                         letterSpacing = 1.1.sp,
@@ -1047,7 +1047,7 @@ fun ExploreScreen(
                     if (standouts.isEmpty()) {
                         Text(
                             text = "No standout vitamin or mineral % RDA at this serving size.",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontSize = 14.sp,
                             color = p.inkDim,
                             modifier = Modifier.padding(horizontal = 20.dp)
@@ -1105,7 +1105,7 @@ fun ModernSlidingTabSwitcher(
     rightLabel: String,
     onSelect: (Int) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -1150,7 +1150,7 @@ fun ModernSlidingTabSwitcher(
                 ) {
                     Text(
                         text = label,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = textColor
@@ -1170,7 +1170,7 @@ fun SubRouteHeader(
     onTitleClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1194,11 +1194,11 @@ fun SubRouteHeader(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 46.dp)
-                .then(if (onTitleClick != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onTitleClick) else Modifier)
+                .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
         ) {
             Text(
                 text = title.uppercase(Locale.US),
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.5.sp,
                 letterSpacing = 2.1.sp,
@@ -1211,7 +1211,7 @@ fun SubRouteHeader(
                 Text(
                     text = subtitle,
                     style = TextStyle(
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Medium,
                         fontSize = 11.5.sp,
                         fontFeatureSettings = "tnum",
@@ -1233,7 +1233,7 @@ fun SubRouteHeader(
 
 @Composable
 fun RatioHorizontalStrip(ratios: List<RatioCardData>, horizontalPadding: Dp = 0.dp) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     if (ratios.isEmpty()) return
     Box(modifier = Modifier.fillMaxWidth()) {
     LazyRow(
@@ -1250,7 +1250,7 @@ fun RatioHorizontalStrip(ratios: List<RatioCardData>, horizontalPadding: Dp = 0.
                 ) {
                     Text(
                         text = r.label.uppercase(Locale.US),
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.5.sp,
                         letterSpacing = 0.6.sp,
@@ -1261,7 +1261,7 @@ fun RatioHorizontalStrip(ratios: List<RatioCardData>, horizontalPadding: Dp = 0.
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = r.value,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 16.sp,
                         color = p.ink,
@@ -1271,7 +1271,7 @@ fun RatioHorizontalStrip(ratios: List<RatioCardData>, horizontalPadding: Dp = 0.
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = r.subtitle,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.5.sp,
                         color = p.inkSub,
@@ -1327,7 +1327,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
         val isOpen = ch.id in openChapters && visible.isNotEmpty()
 
         item(key = "ch_hdr_${ch.id}") {
-            val p = LocalKatoriPalette.current
+            val p = LocalNivaPalette.current
             val chevronRot: Float by animateFloatAsState(
                 targetValue = if (isOpen) 180f else 0f,
                 animationSpec = spring<Float>(dampingRatio = 0.78f, stiffness = 360f),
@@ -1347,7 +1347,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = ch.label.uppercase(Locale.US),
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.5.sp,
                             letterSpacing = 1.1.sp,
@@ -1356,7 +1356,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "$nonZero/${chNutrients.size}",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
                             color = p.acc
@@ -1381,7 +1381,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
 
         if (isOpen) {
             itemsIndexed(visible, key = { _, meta -> "nut_${ch.id}_${meta.code}" }) { idx, meta ->
-                val p = LocalKatoriPalette.current
+                val p = LocalNivaPalette.current
                 val isLast = idx == visible.lastIndex
                 val isExpanded = expandedContent != null && expandedNutrientCode == meta.code
                 // Only true vitamin sub-components (retinol, carotenes, D2/D3, K1/K2, tocopherols/tocotrienols) get child ↳ indent
@@ -1443,7 +1443,7 @@ fun NutrientMetricRow(
     indentDepth: Int,
     onClick: (() -> Unit)?
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val displayName = IfctMath.commonNutrientName(meta.code, meta.name)
     val chemSub = IfctMath.chemicalNutrientSub(meta.code)
     val isUnassayed = (meta.code == "vitb12" || meta.code == "choln") && rawVal <= 0.0
@@ -1489,7 +1489,7 @@ fun NutrientMetricRow(
                     if (indentDepth > 0) {
                         Text(
                             text = "↳",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Medium,
                             fontSize = 14.sp,
                             color = p.inkSub.copy(alpha = 0.7f)
@@ -1497,7 +1497,7 @@ fun NutrientMetricRow(
                     }
                     Text(
                         text = displayName,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = if (meta.isAggregate) FontWeight.Bold else FontWeight.SemiBold,
                         fontSize = 14.sp,
                         color = p.ink,
@@ -1508,7 +1508,7 @@ fun NutrientMetricRow(
                     if (chemSub != null && !displayName.contains(chemSub, ignoreCase = true)) {
                         Text(
                             text = chemSub,
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontSize = 12.5.sp,
                             color = p.inkDim,
                             maxLines = 1,
@@ -1522,11 +1522,11 @@ fun NutrientMetricRow(
                     }
                 }
                 Spacer(Modifier.height(2.dp))
-                val tightSpace = SpanStyle(fontFamily = KatoriFonts.Manrope, fontSize = 10.sp, letterSpacing = 0.sp)
-                val slashStyle = SpanStyle(fontFamily = KatoriFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim.copy(alpha = 0.75f), letterSpacing = 0.sp)
+                val tightSpace = SpanStyle(fontFamily = NivaFonts.Manrope, fontSize = 10.sp, letterSpacing = 0.sp)
+                val slashStyle = SpanStyle(fontFamily = NivaFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim.copy(alpha = 0.75f), letterSpacing = 0.sp)
                 val annotatedAmount = buildAnnotatedString {
                     if (isUnassayed) {
-                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal)) {
+                        withStyle(SpanStyle(fontFamily = NivaFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal)) {
                             append("Unassayed")
                         }
                     } else {
@@ -1534,7 +1534,7 @@ fun NutrientMetricRow(
                             append(fmt.value)
                         }
                         withStyle(tightSpace) { append(" ") }
-                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkSub, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)) {
+                        withStyle(SpanStyle(fontFamily = NivaFonts.Manrope, color = p.inkSub, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)) {
                             append(fmt.unit)
                         }
                     }
@@ -1548,24 +1548,24 @@ fun NutrientMetricRow(
                         }
                         if (tParts.size > 1) {
                             withStyle(tightSpace) { append(" ") }
-                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.5.sp)) {
+                            withStyle(SpanStyle(fontFamily = NivaFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.5.sp)) {
                                 append(if (isMacro) tParts[1] else "${tParts[1]} RDA")
                             }
                         } else if (!isMacro) {
-                            withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.5.sp)) {
+                            withStyle(SpanStyle(fontFamily = NivaFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.5.sp)) {
                                 append(" RDA")
                             }
                         }
                     }
                     if (!rda?.ulStr.isNullOrEmpty() && (rda?.overUl == true || rda?.nearUl == true)) {
-                        withStyle(SpanStyle(fontFamily = KatoriFonts.Manrope, color = if (rda?.overUl == true) p.danger else p.warn, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)) {
+                        withStyle(SpanStyle(fontFamily = NivaFonts.Manrope, color = if (rda?.overUl == true) p.danger else p.warn, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)) {
                             append("  UL ${rda?.ulStr}")
                         }
                     }
                 }
                 Text(
                     text = annotatedAmount,
-                    fontFamily = KatoriFonts.Mono,
+                    fontFamily = NivaFonts.Mono,
                     fontSize = 12.5.sp,
                     letterSpacing = (-0.3).sp,
                     modifier = Modifier.padding(start = if (indentDepth > 0) 19.dp else 0.dp)
@@ -1579,7 +1579,7 @@ fun NutrientMetricRow(
             }
             Text(
                 text = displayPctStr,
-                fontFamily = KatoriFonts.Mono,
+                fontFamily = NivaFonts.Mono,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
                 letterSpacing = (-0.3).sp,
@@ -1618,7 +1618,7 @@ private fun MiniBadge(text: String, bg: Color, fg: Color) {
     ) {
         Text(
             text = text,
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 10.5.sp,
             letterSpacing = 0.4.sp,
@@ -1641,7 +1641,7 @@ fun HideZeroTogglePill(
     hideZeros: Boolean,
     onToggle: () -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val bgColor by animateColorAsState(
         targetValue = if (hideZeros) p.acc.copy(alpha = 0.14f) else p.tonal1,
         animationSpec = tween(180),
@@ -1701,7 +1701,7 @@ fun HideZeroTogglePill(
         }
         Text(
             text = "Hide zero values",
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.5.sp,
             color = textColor,
@@ -1718,7 +1718,7 @@ fun MiniSegmentedToggle(
     selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val pillBg = if (p.isDark) Color(0xFF2A2724) else p.tonal2
 
     BoxWithConstraints(
@@ -1766,7 +1766,7 @@ fun MiniSegmentedToggle(
                 ) {
                     Text(
                         text = label,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         fontSize = 12.5.sp,
                         color = textColor,

@@ -1,32 +1,32 @@
-package com.katori.ifct.ui
+package com.niva.ui
 
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.katori.ifct.data.IfctRepository
-import com.katori.ifct.data.DsldHit
+import com.niva.data.IfctRepository
+import com.niva.data.DsldHit
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
-import com.katori.ifct.data.GoogleDriveBackupService
-import com.katori.ifct.data.LocalFolderBackupService
-import com.katori.ifct.data.OnlineFoodSearchService
+import com.niva.data.GoogleDriveBackupService
+import com.niva.data.LocalFolderBackupService
+import com.niva.data.OnlineFoodSearchService
 import java.time.LocalTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import com.katori.ifct.model.BioNudge
-import com.katori.ifct.model.CookingMethod
-import com.katori.ifct.model.RecipeRetentionEngine
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.GapSuggestion
-import com.katori.ifct.model.IfctConstants
-import com.katori.ifct.model.IfctDatabase
-import com.katori.ifct.model.IfctMath
-import com.katori.ifct.model.RatioCardData
-import com.katori.ifct.model.ThaliEntry
-import com.katori.ifct.model.UserBodyProfile
+import com.niva.model.BioNudge
+import com.niva.model.CookingMethod
+import com.niva.model.RecipeRetentionEngine
+import com.niva.model.FoodItem
+import com.niva.model.GapSuggestion
+import com.niva.model.IfctConstants
+import com.niva.model.IfctDatabase
+import com.niva.model.IfctMath
+import com.niva.model.RatioCardData
+import com.niva.model.ThaliEntry
+import com.niva.model.UserBodyProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +47,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-enum class KatoriTab { THALI, EXPLORE, MORE }
+enum class NivaTab { THALI, EXPLORE, MORE }
 enum class SubRoute { NONE, THALI_DETAIL, LEADERBOARD, CUSTOM, PROFILE, TRENDS, RECIPES }
 enum class ExploreSubTab { OVERVIEW, ALL_NUTRIENTS }
 
@@ -86,7 +86,7 @@ data class AppUpdateInfo(
     val releaseNotes: String
 )
 
-data class KatoriUiState(
+data class NivaUiState(
     val isLoading: Boolean = true,
     val db: IfctDatabase? = null,
     val allFoods: List<FoodItem> = emptyList(),
@@ -97,13 +97,13 @@ data class KatoriUiState(
     val usdaVersion: String = "2026-10-29",
     val rulesVersion: String = "2025.1",
     val isSyncingRules: Boolean = false,
-    val githubRepo: String = "ayush/Katori",
+    val githubRepo: String = "Mecodix/Niva",
     val isSyncingUsda: Boolean = false,
     val foodsByCode: Map<String, FoodItem> = emptyMap(),
     val customFoods: List<FoodItem> = emptyList(),
 
     // Navigation
-    val activeTab: KatoriTab = KatoriTab.THALI,
+    val activeTab: NivaTab = NivaTab.THALI,
     val subRoute: SubRoute = SubRoute.NONE,
     val exploreSubTab: ExploreSubTab = ExploreSubTab.OVERVIEW,
 
@@ -193,19 +193,19 @@ data class KatoriUiState(
     val snackHasUndo: Boolean = false
 )
 
-class KatoriViewModel(app: Application) : AndroidViewModel(app) {
+class NivaViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = IfctRepository(app)
     private val _ui = MutableStateFlow(
-        KatoriUiState(
+        NivaUiState(
             themeMode = repo.loadThemeMode(),
             spiceAccent = repo.loadSpiceAccent()
         )
     )
-    val ui: StateFlow<KatoriUiState> = _ui.asStateFlow()
+    val ui: StateFlow<NivaUiState> = _ui.asStateFlow()
 
     private var lastRemoved: Triple<Int, ThaliEntry, String>? = null
     private data class NavSnapshot(
-        val activeTab: KatoriTab,
+        val activeTab: NivaTab,
         val subRoute: SubRoute,
         val selectedCode: String,
         val grams: Int,
@@ -215,7 +215,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     )
     private val navBackStack = ArrayDeque<NavSnapshot>()
 
-    private fun pushNavSnapshot(s: KatoriUiState) {
+    private fun pushNavSnapshot(s: NivaUiState) {
         navBackStack.addLast(
             NavSnapshot(
                 activeTab = s.activeTab,
@@ -275,7 +275,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             }
             val validThali = thali.filter { fullLookup.containsKey(it.code) }
 
-            val base = KatoriUiState(
+            val base = NivaUiState(
                 isLoading = false,
                 db = db,
                 allFoods = mergedFoods,
@@ -319,7 +319,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun recomputeThaliMetrics(state: KatoriUiState): KatoriUiState {
+    private fun recomputeThaliMetrics(state: NivaUiState): NivaUiState {
         val db = state.db ?: return state
         val totals = HashMap<String, Double>()
         for (entry in state.thali) {
@@ -376,9 +376,9 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // --- Navigation ---
-    fun selectTab(tab: KatoriTab) {
+    fun selectTab(tab: NivaTab) {
         navBackStack.clear()
-        if (tab == KatoriTab.MORE) {
+        if (tab == NivaTab.MORE) {
             val summary = buildTrendsSummary(_ui.value, 7)
             _ui.update { it.copy(activeTab = tab, subRoute = SubRoute.NONE, searchExpanded = false, trendsSummary = summary) }
         } else {
@@ -419,7 +419,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(trendsWindowDays = days, trendsSummary = summary) }
     }
 
-    private fun buildTrendsSummary(s: KatoriUiState, windowDays: Int): TrendsSummary {
+    private fun buildTrendsSummary(s: NivaUiState, windowDays: Int): TrendsSummary {
         val db = s.db ?: return TrendsSummary(windowDays = windowDays)
         val endDate = try { LocalDate.parse(s.selectedDateIso) } catch (_: Exception) { LocalDate.now() }
         val history = repo.loadHistoryRange(endDate, windowDays)
@@ -672,9 +672,9 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         activeTab = prev.activeTab,
                         subRoute = SubRoute.NONE,
-                        selectedCode = if (prev.activeTab == KatoriTab.EXPLORE) prev.selectedCode else it.selectedCode,
-                        grams = if (prev.activeTab == KatoriTab.EXPLORE) prev.grams else it.grams,
-                        exploreSubTab = if (prev.activeTab == KatoriTab.EXPLORE) prev.exploreSubTab else it.exploreSubTab,
+                        selectedCode = if (prev.activeTab == NivaTab.EXPLORE) prev.selectedCode else it.selectedCode,
+                        grams = if (prev.activeTab == NivaTab.EXPLORE) prev.grams else it.grams,
+                        exploreSubTab = if (prev.activeTab == NivaTab.EXPLORE) prev.exploreSubTab else it.exploreSubTab,
                         leaderNutrient = prev.leaderNutrient,
                         leaderDiet = prev.leaderDiet
                     )
@@ -686,8 +686,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(subRoute = SubRoute.NONE) }
             return true
         }
-        if (cur.activeTab != KatoriTab.THALI) {
-            _ui.update { it.copy(activeTab = KatoriTab.THALI) }
+        if (cur.activeTab != NivaTab.THALI) {
+            _ui.update { it.copy(activeTab = NivaTab.THALI) }
             return true
         }
         return false
@@ -974,7 +974,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     fun openFoodInExplore(code: String, customGrams: Int? = null) {
         val cur = _ui.value
         val food = cur.foodsByCode[code] ?: return
-        if (cur.subRoute != SubRoute.NONE || cur.activeTab != KatoriTab.EXPLORE) {
+        if (cur.subRoute != SubRoute.NONE || cur.activeTab != NivaTab.EXPLORE) {
             pushNavSnapshot(cur)
         } else {
             navBackStack.clear()
@@ -985,7 +985,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 selectedCode = code,
                 grams = g,
-                activeTab = KatoriTab.EXPLORE,
+                activeTab = NivaTab.EXPLORE,
                 subRoute = SubRoute.NONE,
                 searchQuery = "",
                 searchExpanded = false,
@@ -1482,6 +1482,33 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var pendingDriveToken: String? = null
+    private var pendingDriveBackupJson: String? = null
+
+    fun enableDriveAutoBackup(accessToken: String) {
+        if (_ui.value.isSyncingDrive) return
+        _ui.update { it.copy(isSyncingDrive = true) }
+        viewModelScope.launch {
+            val existingRaw = runCatching { GoogleDriveBackupService.downloadBackup(accessToken) }.getOrNull()
+            val summary = if (!existingRaw.isNullOrBlank()) summarizeBackupJson(existingRaw) else null
+            if (summary != null && repo.countLoggedDays() == 0 && _ui.value.customFoods.isEmpty()) {
+                pendingDriveToken = accessToken
+                pendingDriveBackupJson = existingRaw
+                _ui.update {
+                    it.copy(
+                        isSyncingDrive = false,
+                        driveAutoBackupEnabled = true,
+                        pendingExistingBackupSummary = summary
+                    )
+                }
+                repo.saveDriveAutoBackupEnabled(true)
+            } else {
+                _ui.update { it.copy(isSyncingDrive = false) }
+                syncBackupToDrive(accessToken, silent = false)
+            }
+        }
+    }
+
     fun restoreBackupFromDrive(accessToken: String) {
         if (_ui.value.isSyncingDrive) return
         _ui.update { it.copy(isSyncingDrive = true) }
@@ -1522,7 +1549,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 loggedDaysCount = repo.countLoggedDays()
             )
         }
-        // Safety check: NEVER blindly overwrite an existing katori_backup.json in the chosen folder!
+        // Safety check: NEVER blindly overwrite an existing niva_backup.json in the chosen folder!
         viewModelScope.launch {
             val existingRaw = runCatching {
                 LocalFolderBackupService.readBackup(getApplication<Application>(), treeUri)
@@ -1546,11 +1573,28 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun confirmRestoreExistingFolderBackup() {
-        val raw = pendingExistingBackupJson
+        val driveRaw = pendingDriveBackupJson
+        val folderRaw = pendingExistingBackupJson
+        pendingDriveBackupJson = null
+        pendingDriveToken = null
         pendingExistingBackupJson = null
         _ui.update { it.copy(pendingExistingBackupSummary = null) }
-        if (!raw.isNullOrBlank()) {
-            val ok = importFullBackupJson(raw)
+        if (!driveRaw.isNullOrBlank()) {
+            val ok = importFullBackupJson(driveRaw)
+            val stamp = formatSyncTimestamp()
+            if (ok) repo.saveDriveLastSynced(stamp)
+            _ui.update {
+                it.copy(
+                    driveLastSynced = if (ok) stamp else it.driveLastSynced,
+                    loggedDaysCount = repo.countLoggedDays(),
+                    snackMessage = if (ok) "Restored backup from Google Drive" else "Existing Drive backup was invalid",
+                    snackHasUndo = false
+                )
+            }
+            return
+        }
+        if (!folderRaw.isNullOrBlank()) {
+            val ok = importFullBackupJson(folderRaw)
             val stamp = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a"))
             if (ok) repo.saveLocalBackupLastSaved(stamp)
             _ui.update {
@@ -1565,22 +1609,28 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun confirmOverwriteExistingFolderBackup() {
+        val tok = pendingDriveToken
+        pendingDriveBackupJson = null
+        pendingDriveToken = null
         pendingExistingBackupJson = null
         _ui.update { it.copy(pendingExistingBackupSummary = null) }
-        syncLocalFolderBackup(silent = false)
+        if (!tok.isNullOrBlank()) syncBackupToDrive(tok, silent = false)
+        else syncLocalFolderBackup(silent = false)
     }
 
     fun dismissExistingFolderBackupPrompt() {
+        pendingDriveBackupJson = null
+        pendingDriveToken = null
         pendingExistingBackupJson = null
         _ui.update { it.copy(pendingExistingBackupSummary = null) }
     }
 
     private fun summarizeBackupJson(raw: String): String? = runCatching {
         val obj = JSONObject(raw.trim())
-        if (obj.optString("format") != "katori_full_backup_v1" && !obj.has("dailyLogs") && !obj.has("thaliByDate")) {
+        if (obj.optString("format") != "niva_backup_v1" && !obj.has("dailyLogs")) {
             return@runCatching null
         }
-        val daysObj = obj.optJSONObject("dailyLogs") ?: obj.optJSONObject("thaliByDate")
+        val daysObj = obj.optJSONObject("dailyLogs")
         var days = 0
         if (daysObj != null) {
             val keys = daysObj.keys()
@@ -1733,7 +1783,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                             instanceFollowRedirects = false
                             connectTimeout = 15000
                             readTimeout = 25000
-                            setRequestProperty("User-Agent", "Katori-Android")
+                            setRequestProperty("User-Agent", "Niva-Android")
                         }
                         val code = c.responseCode
                         if (code in listOf(301, 302, 303, 307, 308)) {
@@ -1812,12 +1862,12 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     val currentVer = runCatching {
                         app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "1.0.0"
                     }.getOrDefault("1.0.0")
-                    val conn = (URL("https://api.github.com/repos/Mecodix/Katori/releases/latest").openConnection() as HttpURLConnection).apply {
+                    val conn = (URL("https://api.github.com/repos/Mecodix/Niva/releases/latest").openConnection() as HttpURLConnection).apply {
                         requestMethod = "GET"
                         connectTimeout = 8000
                         readTimeout = 8000
                         setRequestProperty("Accept", "application/vnd.github+json")
-                        setRequestProperty("User-Agent", "Katori-Android/$currentVer")
+                        setRequestProperty("User-Agent", "Niva-Android/$currentVer")
                     }
                     try {
                         val code = conn.responseCode
@@ -1828,7 +1878,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                                 val raw = conn.inputStream.bufferedReader().use { it.readText() }
                                 val json = JSONObject(raw)
                                 val tag = json.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
-                                val htmlUrl = json.optString("html_url", "https://github.com/Mecodix/Katori/releases/latest")
+                                val htmlUrl = json.optString("html_url", "https://github.com/Mecodix/Niva/releases/latest")
                                 val body = json.optString("body", "").trim()
                                 var apkUrl = htmlUrl
                                 val assets = json.optJSONArray("assets")
@@ -1938,7 +1988,13 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
 
     fun importFullBackupJson(raw: String): Boolean {
         val (days, customCnt, ok) = repo.importFullBackupJson(raw)
-        if (!ok) return importThaliJson(raw)
+        if (!ok) {
+            val thaliOk = importThaliJson(raw)
+            if (!thaliOk) {
+                _ui.update { it.copy(snackMessage = "Couldn't restore: invalid backup file", snackHasUndo = false) }
+            }
+            return thaliOk
+        }
         val cur = _ui.value
         val db = cur.db ?: return false
         val custom = repo.loadCustomFoods()
@@ -1978,6 +2034,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     rdaStandard = rdaStandard,
                     themeMode = themeMode,
                     spiceAccent = spiceAccent,
+                    loggedDaysCount = repo.countLoggedDays(),
                     snackMessage = "Restored $days days & $customCnt custom items",
                     snackHasUndo = false
                 )

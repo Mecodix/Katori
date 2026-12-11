@@ -1,4 +1,4 @@
-package com.katori.ifct
+package com.niva
 
 import android.app.UiModeManager
 import android.content.Context
@@ -11,19 +11,19 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.katori.ifct.ui.KatoriAppRoot
-import com.katori.ifct.ui.KatoriViewModel
+import com.niva.ui.NivaAppRoot
+import com.niva.ui.NivaViewModel
 
 class MainActivity : ComponentActivity() {
-    private val vm: KatoriViewModel by viewModels()
+    private val vm: NivaViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val savedMode = getSharedPreferences("katori_v2_prefs", Context.MODE_PRIVATE)
+        val savedMode = getSharedPreferences("niva_prefs", Context.MODE_PRIVATE)
             .getString("theme_mode_v2", "dimmed") ?: "dimmed"
         applyThemeChrome(savedMode)
         setContent {
-            KatoriAppRoot(
+            NivaAppRoot(
                 vm = vm,
                 onThemeModeChanged = { mode -> applyThemeChrome(mode) }
             )

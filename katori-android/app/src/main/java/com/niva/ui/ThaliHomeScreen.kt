@@ -1,4 +1,4 @@
-package com.katori.ifct.ui
+package com.niva.ui
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -87,25 +87,25 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.GapSuggestion
-import com.katori.ifct.model.IfctConstants
-import com.katori.ifct.model.IfctMath
-import com.katori.ifct.model.ThaliEntry
-import com.katori.ifct.ui.theme.FoodMetaText
-import com.katori.ifct.ui.theme.KatoriBowlArc
-import com.katori.ifct.ui.theme.KatoriChip
-import com.katori.ifct.ui.theme.KatoriFonts
-import com.katori.ifct.ui.theme.LocalKatoriPalette
+import com.niva.model.FoodItem
+import com.niva.model.GapSuggestion
+import com.niva.model.IfctConstants
+import com.niva.model.IfctMath
+import com.niva.model.ThaliEntry
+import com.niva.ui.theme.FoodMetaText
+import com.niva.ui.theme.NivaBowlArc
+import com.niva.ui.theme.NivaChip
+import com.niva.ui.theme.NivaFonts
+import com.niva.ui.theme.LocalNivaPalette
 import kotlinx.coroutines.delay
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.IntOffset
 import java.util.Locale
 import kotlin.math.roundToInt
-import com.katori.ifct.ui.theme.TopScrollFade
+import com.niva.ui.theme.TopScrollFade
 
 /**
- * Katori v4.0 Home Screen:
+ * Niva v4.0 Home Screen:
  * - Functional Steaming Bowl filling toward daily calorie target + subtle breathing steam on goal
  * - Elevated Expandable "Close Your Gaps" directly attached below Micronutrients 12/24 bar
  * - Clean Eaten/Planned checkmark circle (○ -> ✓) + Long-press to reorder (zero permanent drag handle clutter!)
@@ -114,11 +114,11 @@ import com.katori.ifct.ui.theme.TopScrollFade
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThaliHomeScreen(
-    ui: KatoriUiState,
-    vm: KatoriViewModel,
+    ui: NivaUiState,
+    vm: NivaViewModel,
     bottomPadding: PaddingValues
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
@@ -207,7 +207,7 @@ fun ThaliHomeScreen(
                             Text(
                                 text = String.format(Locale.US, "%,d", totalKcal),
                                 style = TextStyle(
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 48.sp,
                                     lineHeight = 50.sp,
@@ -219,7 +219,7 @@ fun ThaliHomeScreen(
                             Spacer(Modifier.width(7.dp))
                             Text(
                                 text = "/ ${String.format(Locale.US, "%,d", kcalTarget)} kcal",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                                 color = p.inkDim,
@@ -229,7 +229,7 @@ fun ThaliHomeScreen(
 
                     }
 
-                    KatoriBowlArc(
+                    NivaBowlArc(
                         protPct = pPct,
                         carbPct = cPct,
                         fatPct = fPct,
@@ -252,7 +252,6 @@ fun ThaliHomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 focusManager.clearFocus()
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -269,7 +268,7 @@ fun ThaliHomeScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "Micronutrients",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.5.sp,
                                     color = p.inkSub
@@ -278,7 +277,7 @@ fun ThaliHomeScreen(
                                 Text(
                                     text = "$animMicroPct%",
                                     style = TextStyle(
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 14.sp,
                                         fontFeatureSettings = "tnum",
@@ -289,7 +288,7 @@ fun ThaliHomeScreen(
                                 Text(
                                     text = "$animMicroCount/$totalMicros at 100%",
                                     style = TextStyle(
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 12.5.sp,
                                         fontFeatureSettings = "tnum",
@@ -300,7 +299,7 @@ fun ThaliHomeScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "Breakdown",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp,
                                     color = p.acc
@@ -356,7 +355,7 @@ fun ThaliHomeScreen(
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
                                     text = "Close Your Gaps",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp,
                                     color = p.ink
@@ -364,7 +363,7 @@ fun ThaliHomeScreen(
                                 if (!ui.gapsExpanded) {
                                     Text(
                                         text = "Low: $topLabel",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 12.5.sp,
                                         color = p.inkDim,
                                         maxLines = 1,
@@ -429,7 +428,7 @@ fun ThaliHomeScreen(
                     ) {
                         Text(
                             text = "LOGGED FOODS",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.5.sp,
                             letterSpacing = 1.2.sp,
@@ -437,14 +436,14 @@ fun ThaliHomeScreen(
                         )
                         Text(
                             text = "${ui.thali.size}",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
                             color = p.inkDim
                         )
                     }
                     if (ui.thali.isNotEmpty()) {
-                        KatoriChip(
+                        NivaChip(
                             active = true,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -460,7 +459,7 @@ fun ThaliHomeScreen(
                                 Spacer(Modifier.width(3.dp))
                                 Text(
                                     text = "Add",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.5.sp,
                                     color = p.accInk
@@ -485,7 +484,7 @@ fun ThaliHomeScreen(
                 ) {
                     Text(
                         text = "No foods for ${ui.selectedDateLabel}",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = p.ink
@@ -493,13 +492,13 @@ fun ThaliHomeScreen(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "Start fresh or repeat your most recent logged day.",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontSize = 13.5.sp,
                         color = p.inkDim
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        KatoriChip(
+                        NivaChip(
                             active = true,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -507,9 +506,9 @@ fun ThaliHomeScreen(
                             },
                             modifier = Modifier.height(36.dp)
                         ) {
-                            Text("+ Add Food", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.accInk, modifier = Modifier.padding(horizontal = 14.dp))
+                            Text("+ Add Food", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.accInk, modifier = Modifier.padding(horizontal = 14.dp))
                         }
-                        KatoriChip(
+                        NivaChip(
                             backgroundColor = p.tonal1,
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -517,7 +516,7 @@ fun ThaliHomeScreen(
                             },
                             modifier = Modifier.height(36.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
                         ) {
-                            Text("Copy Previous Day", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 14.dp))
+                            Text("Copy Previous Day", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 14.dp))
                         }
                     }
                 }
@@ -648,7 +647,7 @@ fun CompactQuantityPill(
     isTablet: Boolean = false,
     onDirectChange: (Int) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     var text by remember { mutableStateOf(grams.toString()) }
@@ -679,7 +678,7 @@ fun CompactQuantityPill(
         ) {
             Text(
                 text = tabLabel,
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 14.sp,
                 color = p.ink
@@ -722,7 +721,7 @@ fun CompactQuantityPill(
                     }
                 ),
                 textStyle = TextStyle(
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.sp,
                     color = p.ink,
@@ -734,7 +733,7 @@ fun CompactQuantityPill(
             )
             Text(
                 text = "g",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
                 color = p.inkDim,
@@ -752,7 +751,7 @@ fun InlineQuantityStepper(
     onStep: (Int) -> Unit,
     onDirectChange: (Int) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     var text by remember { mutableStateOf(grams.toString()) }
@@ -791,7 +790,7 @@ fun InlineQuantityStepper(
             }
             Text(
                 text = tabLabel,
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 14.sp,
                 color = p.ink,
@@ -834,7 +833,7 @@ fun InlineQuantityStepper(
                         }
                     ),
                     textStyle = TextStyle(
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 14.sp,
                         color = p.ink,
@@ -846,7 +845,7 @@ fun InlineQuantityStepper(
                 )
                 Text(
                     text = "g",
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.5.sp,
                     color = p.inkDim,
@@ -876,7 +875,7 @@ fun MacroHairlineStrip(
     carbG: Double, cPct: Int,
     fatG: Double, fPct: Int
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -891,14 +890,14 @@ fun MacroHairlineStrip(
 
 @Composable
 private fun MacroColumn(label: String, grams: Double, pct: Int, dotColor: Color, modifier: Modifier) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
             Spacer(Modifier.width(5.dp))
             Text(
                 text = label,
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.5.sp,
                 letterSpacing = 0.7.sp,
@@ -909,7 +908,7 @@ private fun MacroColumn(label: String, grams: Double, pct: Int, dotColor: Color,
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = "${String.format(Locale.US, "%.1f", grams)}g",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 16.sp,
                 color = p.ink
@@ -917,7 +916,7 @@ private fun MacroColumn(label: String, grams: Double, pct: Int, dotColor: Color,
             Spacer(Modifier.width(5.dp))
             Text(
                 text = "$pct%",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.5.sp,
                 color = p.inkSub,
@@ -942,7 +941,7 @@ private fun ThaliLedgerRow(
     onOpenExplore: () -> Unit,
     onDirectGramsChange: (Int) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val kcal = (IfctMath.scaledValue(food, "enerc", entry.grams) / 4.184).roundToInt()
     val prot = IfctMath.scaledValue(food, "protcnt", entry.grams)
     val latestDragStart by rememberUpdatedState(onDragStart)
@@ -985,7 +984,7 @@ private fun ThaliLedgerRow(
             ) {
                 Text(
                     text = food.name,
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontWeight = FontWeight.Bold,
                     fontSize = 15.sp,
                     color = p.ink,
@@ -1014,7 +1013,7 @@ private fun ThaliLedgerRow(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CloseYourGapsInlineContent(
-    ui: KatoriUiState,
+    ui: NivaUiState,
     onDietChange: (String) -> Unit,
     onBudgetChange: (Int) -> Unit,
     onTapDeficit: (String) -> Unit,
@@ -1022,7 +1021,7 @@ private fun CloseYourGapsInlineContent(
     onInspectFood: (GapSuggestion) -> Unit,
     onSkipFood: (GapSuggestion) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val db = ui.db
 
     Column(
@@ -1039,7 +1038,7 @@ private fun CloseYourGapsInlineContent(
         ) {
             Text(
                 text = "LOWEST TODAY",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.5.sp,
                 letterSpacing = 0.9.sp,
@@ -1048,13 +1047,13 @@ private fun CloseYourGapsInlineContent(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val nextDiet = when (ui.gapDiet) { "veg" -> "egg"; "egg" -> "all"; else -> "veg" }
                 val dietLabel = when (ui.gapDiet) { "veg" -> "Veg"; "egg" -> "Egg"; else -> "All" }
-                KatoriChip(backgroundColor = p.tonal1, onClick = { onDietChange(nextDiet) }, modifier = Modifier.height(26.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))) {
-                    Text(dietLabel, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 9.dp))
+                NivaChip(backgroundColor = p.tonal1, onClick = { onDietChange(nextDiet) }, modifier = Modifier.height(26.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))) {
+                    Text(dietLabel, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 9.dp))
                 }
                 val nextBudget = when (ui.gapCalBudget) { 150 -> 250; 250 -> 400; 400 -> 9999; else -> 150 }
                 val budgetLabel = if (ui.gapCalBudget >= 9000) "Any kcal" else "≤${ui.gapCalBudget} kcal"
-                KatoriChip(backgroundColor = p.tonal1, onClick = { onBudgetChange(nextBudget) }, modifier = Modifier.height(26.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))) {
-                    Text(budgetLabel, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 9.dp))
+                NivaChip(backgroundColor = p.tonal1, onClick = { onBudgetChange(nextBudget) }, modifier = Modifier.height(26.dp).border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))) {
+                    Text(budgetLabel, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = p.inkSub, modifier = Modifier.padding(horizontal = 9.dp))
                 }
             }
         }
@@ -1075,7 +1074,7 @@ private fun CloseYourGapsInlineContent(
                 ) {
                     Text(
                         text = "$shortName $pct%",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                         color = p.inkSub,
@@ -1088,7 +1087,7 @@ private fun CloseYourGapsInlineContent(
         if (ui.gapSuggestions.isEmpty()) {
             Text(
                 text = "Try raising the calorie budget or switching diet filter.",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontSize = 13.5.sp,
                 color = p.inkDim
             )
@@ -1111,7 +1110,7 @@ private fun CloseYourGapsInlineContent(
                         ) {
                             Text(
                                 text = sug.food.name,
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = p.ink,
@@ -1121,7 +1120,7 @@ private fun CloseYourGapsInlineContent(
                             )
                             Text(
                                 text = "${sug.servingGrams}g  ${sug.kcal} kcal",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 12.5.sp,
                                 color = p.inkDim,
@@ -1137,7 +1136,7 @@ private fun CloseYourGapsInlineContent(
                                 val suffix = if (fIdx < sug.fills.lastIndex) "," else ""
                                 Text(
                                     text = "+${fill.closedPct}% ${fill.name}$suffix",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 12.5.sp,
                                     color = p.good,
@@ -1165,7 +1164,7 @@ private fun CloseYourGapsInlineContent(
                                 modifier = Modifier.size(14.dp)
                             )
                         }
-                        KatoriChip(
+                        NivaChip(
                             backgroundColor = quickAddBg,
                             onClick = { onAddFood(sug) },
                             modifier = Modifier
@@ -1174,7 +1173,7 @@ private fun CloseYourGapsInlineContent(
                         ) {
                             Text(
                                 text = "+ Add",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.5.sp,
                                 color = p.acc,
@@ -1190,7 +1189,7 @@ private fun CloseYourGapsInlineContent(
             if (ui.gapDiet == "veg" && ui.topDeficits.any { it.first == "vitd" }) {
                 Text(
                     text = "15–20 min sunlight or D3 covers remaining Vitamin D.",
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontSize = 12.sp,
                     color = p.inkDim
                 )

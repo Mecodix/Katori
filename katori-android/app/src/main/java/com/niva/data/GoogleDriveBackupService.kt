@@ -1,4 +1,4 @@
-package com.katori.ifct.data
+package com.niva.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,8 +10,8 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 /**
- * Zero-dependency Google Drive REST API v3 client for Katori's hidden `appDataFolder` backup.
- * Uploads and restores a single gzipped `katori_backup.json.gz` file inside the user's own Drive quota.
+ * Zero-dependency Google Drive REST API v3 client for Niva's hidden `appDataFolder` backup.
+ * Uploads and restores a single gzipped `niva_backup.json.gz` file inside the user's own Drive quota.
  */
 object GoogleDriveBackupService {
     const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
@@ -54,7 +54,6 @@ object GoogleDriveBackupService {
         val gzBytes = gzip(backupJson)
         val existingId = findBackupFileId(accessToken)
         if (existingId != null) {
-            // Simple media PATCH to overwrite existing katori_backup.json.gz in appDataFolder
             val patchUrl = "https://www.googleapis.com/upload/drive/v3/files/$existingId?uploadType=media"
             val conn = (URL(patchUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "PATCH"
@@ -71,8 +70,7 @@ object GoogleDriveBackupService {
                 conn.disconnect()
             }
         } else {
-            // Multipart POST to create katori_backup.json.gz inside appDataFolder
-            val boundary = "katori_drive_boundary_${System.currentTimeMillis()}"
+            val boundary = "niva_drive_boundary_${System.currentTimeMillis()}"
             val metadata = """{"name":"$BACKUP_FILENAME","parents":["appDataFolder"]}"""
             val bodyStream = ByteArrayOutputStream()
             bodyStream.write("--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$metadata\r\n".toByteArray(Charsets.UTF_8))

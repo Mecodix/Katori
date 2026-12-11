@@ -1,14 +1,14 @@
-package com.katori.ifct.data
+package com.niva.data
 
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
-import com.katori.ifct.model.FoodGroup
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.IfctDatabase
-import com.katori.ifct.model.IfctMath
-import com.katori.ifct.model.NutrientMeta
+import com.niva.model.FoodGroup
+import com.niva.model.FoodItem
+import com.niva.model.IfctDatabase
+import com.niva.model.IfctMath
+import com.niva.model.NutrientMeta
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
@@ -21,18 +21,18 @@ data class CatalogStats(
 )
 
 /**
- * High-performance offline SQLite + FTS4 catalog engine for Katori.
+ * High-performance offline SQLite + FTS4 catalog engine for Niva.
  * Stores IFCT 2017 (542 foods), Anuvaad INDB (1,014 recipes), and USDA (8,217 whole foods)
  * on disk so cold start only loads IFCT + logged items into RAM while Search & Top Foods
  * query INDB/USDA directly via indexed FTS4 / SQLite in milliseconds.
  */
-class KatoriCatalogDb(private val context: Context) {
+class NivaCatalogDb(private val context: Context) {
 
     private val lock = Any()
     private var database: SQLiteDatabase? = null
 
     private val dbPrefs by lazy {
-        context.getSharedPreferences("katori_catalog_meta", Context.MODE_PRIVATE)
+        context.getSharedPreferences("niva_catalog_meta", Context.MODE_PRIVATE)
     }
 
     private fun ensureOpen(): SQLiteDatabase {
@@ -458,8 +458,8 @@ class KatoriCatalogDb(private val context: Context) {
     }
 
     companion object {
-        private const val DB_NAME = "katori_catalog.db"
-        private const val ASSET_NAME = "katori_catalog.db"
+        private const val DB_NAME = "niva_catalog.db"
+        private const val ASSET_NAME = "niva_catalog.db"
         private const val KEY_ASSET_VER = "catalog_asset_ver"
         private const val ASSET_SCHEMA_VERSION = 1
 

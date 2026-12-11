@@ -1,4 +1,4 @@
-package com.katori.ifct.ui
+package com.niva.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -94,24 +94,24 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
-import com.katori.ifct.ui.theme.KatoriChip
-import com.katori.ifct.ui.theme.KatoriFonts
-import com.katori.ifct.ui.theme.LocalKatoriPalette
+import com.niva.ui.theme.NivaChip
+import com.niva.ui.theme.NivaFonts
+import com.niva.ui.theme.LocalNivaPalette
 import java.util.concurrent.Executors
 
 /**
- * Custom In-App Katori Barcode Scanner:
+ * Custom In-App Niva Barcode Scanner:
  * - Full-screen CameraX live viewfinder with Play Services ML Kit decoding
  * - Obsidian vignette + active spice-accent corner reticle & animated scan sweep
  * - Floating top back & torch pills + floating bottom island card with manual entry
  */
 @OptIn(ExperimentalGetImage::class)
 @Composable
-fun KatoriBarcodeScannerOverlay(
+fun NivaBarcodeScannerOverlay(
     onClose: () -> Unit,
     onBarcodeScanned: (String) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
@@ -361,7 +361,7 @@ fun KatoriBarcodeScannerOverlay(
                 }
                 Text(
                     text = "Camera Access Needed",
-                    fontFamily = KatoriFonts.Signature,
+                    fontFamily = NivaFonts.Signature,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 22.sp,
                     color = Color.White,
@@ -373,20 +373,20 @@ fun KatoriBarcodeScannerOverlay(
                     } else {
                         "Allow camera access to scan packaged food barcodes instantly."
                     },
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontSize = 13.5.sp,
                     color = Color.White.copy(alpha = 0.72f),
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(4.dp))
-                KatoriChip(
+                NivaChip(
                     active = true,
                     onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
                     modifier = Modifier.height(40.dp)
                 ) {
                     Text(
                         text = "Allow Camera",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = p.accInk,
@@ -419,7 +419,7 @@ fun KatoriBarcodeScannerOverlay(
 
             Text(
                 text = "Scan Barcode",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp,
                 color = Color.White
@@ -476,7 +476,7 @@ fun KatoriBarcodeScannerOverlay(
             if (!manualInputMode) {
                 Text(
                     text = "Point at any packaged food barcode",
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
                     color = p.ink,
@@ -484,7 +484,7 @@ fun KatoriBarcodeScannerOverlay(
                 )
                 Text(
                     text = "Powered by Open Food Facts (2.8M+ items)",
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontSize = 12.5.sp,
                     color = p.inkSub,
                     textAlign = TextAlign.Center
@@ -510,7 +510,7 @@ fun KatoriBarcodeScannerOverlay(
                     ) {
                         Text(
                             text = "Enter Barcode Manually",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
                             color = p.ink
@@ -544,7 +544,7 @@ fun KatoriBarcodeScannerOverlay(
                                 if (manualCode.isEmpty()) {
                                     Text(
                                         text = "EAN / UPC digits…",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 14.sp,
                                         color = p.inkDim
                                     )
@@ -560,7 +560,7 @@ fun KatoriBarcodeScannerOverlay(
                                     keyboardActions = KeyboardActions(onSearch = { submitManual() }),
                                     cursorBrush = SolidColor(p.acc),
                                     textStyle = TextStyle(
-                                        fontFamily = KatoriFonts.Mono,
+                                        fontFamily = NivaFonts.Mono,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.5.sp,
                                         letterSpacing = (-0.3).sp,
@@ -601,7 +601,7 @@ fun KatoriBarcodeScannerOverlay(
                         ) {
                             Text(
                                 text = "Look up",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = if (canLookup) p.accInk else p.inkDim

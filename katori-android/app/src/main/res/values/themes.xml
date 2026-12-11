@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.Katori" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.Niva" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F4EFE6</item>
         <item name="android:colorBackground">#F4EFE6</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

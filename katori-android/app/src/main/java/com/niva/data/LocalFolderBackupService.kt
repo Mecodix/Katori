@@ -1,4 +1,4 @@
-package com.katori.ifct.data
+package com.niva.data
 
 import android.content.Context
 import android.net.Uri
@@ -8,12 +8,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * Zero-dependency Storage Access Framework (SAF) auto-backup service.
- * Writes and restores `katori_backup.json` directly inside any user-selected folder
+ * Writes and restores `niva_backup.json` directly inside any user-selected folder
  * with persistent URI permission — works completely offline with zero OAuth setup.
  */
 object LocalFolderBackupService {
     private const val BACKUP_FILENAME = "niva_backup.json"
-    private const val LEGACY_BACKUP_FILENAME = "katori_backup.json"
 
     fun extractFolderDisplayName(treeUri: Uri): String {
         val docId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull().orEmpty()
@@ -31,18 +30,14 @@ object LocalFolderBackupService {
         )
         return runCatching {
             context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
-                var legacyId: String? = null
                 while (cursor.moveToNext()) {
                     val id = cursor.getString(0) ?: continue
                     val name = cursor.getString(1) ?: continue
                     if (name.equals(BACKUP_FILENAME, ignoreCase = true)) {
                         return@use DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
                     }
-                    if (name.equals(LEGACY_BACKUP_FILENAME, ignoreCase = true)) {
-                        legacyId = id
-                    }
                 }
-                legacyId?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it) }
+                null
             }
         }.getOrNull()
     }

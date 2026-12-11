@@ -1,4 +1,4 @@
-package com.katori.ifct.ui.theme
+package com.niva.ui.theme
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -78,10 +78,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import com.katori.ifct.R
+import com.niva.R
 
 @Immutable
-data class KatoriPalette(
+data class NivaPalette(
     val isDark: Boolean,
     val bg: Color,
     val tonal1: Color,
@@ -109,7 +109,7 @@ data class KatoriPalette(
  * - Rich Spice Accent reserved strictly for actions & active focus
  * - Soft, slightly desaturated macro tones (Sage-Jade, Slate-Periwinkle, Warm Clay) so nothing shouts
  */
-fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
+fun buildNivaPalette(mode: String, accent: String): NivaPalette {
     val isLight = mode == "light"
     val accPair: Triple<Color, Color, Color> = if (isLight) {
         when (accent) {
@@ -128,7 +128,7 @@ fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
     }
 
     return when (mode) {
-        "oled" -> KatoriPalette(
+        "oled" -> NivaPalette(
             isDark = true, bg = Color(0xFF000000), tonal1 = Color(0xFF100F0E), tonal2 = Color(0xFF1A1816),
             tonalHover = Color(0xFF24211E), hairline = Color(0x1CFFFFFF),
             ink = Color(0xFFFCF9F4), inkSub = Color(0xFFE0DAD1), inkDim = Color(0xFFACA59A),
@@ -138,7 +138,7 @@ fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
             // Harmonized desaturated macro tones (never competing with CTA accent)
             mProt = Color(0xFF6BAE8C), mCarb = Color(0xFF8794C8), mFat = Color(0xFFC7886F)
         )
-        "light" -> KatoriPalette(
+        "light" -> NivaPalette(
             isDark = false, bg = Color(0xFFF4EFE6), tonal1 = Color(0xFFFFFDFA), tonal2 = Color(0xFFEBE4D7),
             tonalHover = Color(0xFFE1D8C8), hairline = Color(0x131A1511),
             ink = Color(0xFF161310), inkSub = Color(0xFF3F3831), inkDim = Color(0xFF635B53),
@@ -147,7 +147,7 @@ fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
             good = Color(0xFF287D55), warn = Color(0xFFB57214), danger = Color(0xFFC93E36),
             mProt = Color(0xFF3A8261), mCarb = Color(0xFF5968A8), mFat = Color(0xFFA8654C)
         )
-        else -> KatoriPalette(
+        else -> NivaPalette(
             isDark = true, bg = Color(0xFF0F0F0E), tonal1 = Color(0xFF1A1918), tonal2 = Color(0xFF232220),
             tonalHover = Color(0xFF2C2B28), hairline = Color(0xFF22211F),
             ink = Color(0xFFFAF6F0), inkSub = Color(0xFFDDD7CE), inkDim = Color(0xFFA8A196),
@@ -159,23 +159,23 @@ fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
     }
 }
 
-/** Global high-craft deceleration curve used consistently across all transitions in Katori. */
-val KatoriEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+/** Global high-craft deceleration curve used consistently across all transitions in Niva. */
+val NivaEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
  * Crisp editorial tactile press feedback (iOS / Things 3 / Linear style):
  * Gently dims opacity (1f -> 0.62f) and depresses scale (1f -> 0.985f) while pressed,
  * with zero grey boxes, zero rectangles, and zero foggy clouds on OLED or Linen backgrounds.
  */
-private object KatoriTactileIndication : IndicationNodeFactory {
+private object NivaTactileIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
-        KatoriTactileNode(interactionSource)
+        NivaTactileNode(interactionSource)
 
     override fun hashCode(): Int = 1097
     override fun equals(other: Any?): Boolean = other === this
 }
 
-private class KatoriTactileNode(
+private class NivaTactileNode(
     private val interactionSource: InteractionSource
 ) : Modifier.Node(), DrawModifierNode {
 
@@ -209,7 +209,7 @@ private class KatoriTactileNode(
                             launch {
                                 alphaAnim.animateTo(
                                     targetValue = 1f,
-                                    animationSpec = tween(durationMillis = 180, easing = KatoriEasing)
+                                    animationSpec = tween(durationMillis = 180, easing = NivaEasing)
                                 )
                             }
                             scaleAnim.animateTo(
@@ -243,10 +243,10 @@ private class KatoriTactileNode(
     }
 }
 
-val LocalKatoriPalette = compositionLocalOf { buildKatoriPalette("dimmed", "saffron") }
+val LocalNivaPalette = compositionLocalOf { buildNivaPalette("dimmed", "saffron") }
 
 @OptIn(ExperimentalTextApi::class)
-object KatoriFonts {
+object NivaFonts {
     val Signature = FontFamily(
         Font(
             resId = R.font.newsreader_var,
@@ -298,23 +298,23 @@ object KatoriFonts {
     )
 }
 
-private val KatoriTypography = Typography(
-    displayLarge = TextStyle(fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold),
-    headlineMedium = TextStyle(fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold),
-    bodyLarge = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium),
-    bodyMedium = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Normal),
-    labelMedium = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold)
+private val NivaTypography = Typography(
+    displayLarge = TextStyle(fontFamily = NivaFonts.Signature, fontWeight = FontWeight.SemiBold),
+    headlineMedium = TextStyle(fontFamily = NivaFonts.Signature, fontWeight = FontWeight.SemiBold),
+    titleMedium = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold),
+    bodyLarge = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Medium),
+    bodyMedium = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Normal),
+    labelMedium = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KatoriTheme(
+fun NivaTheme(
     mode: String = "dimmed",
     accent: String = "saffron",
     content: @Composable () -> Unit
 ) {
-    val palette = remember(mode, accent) { buildKatoriPalette(mode, accent) }
+    val palette = remember(mode, accent) { buildNivaPalette(mode, accent) }
     val colorScheme = if (palette.isDark) {
         darkColorScheme(
             primary = palette.acc, onPrimary = palette.accInk,
@@ -339,11 +339,11 @@ fun KatoriTheme(
         )
     }
     CompositionLocalProvider(
-        LocalKatoriPalette provides palette,
+        LocalNivaPalette provides palette,
         LocalRippleConfiguration provides rippleConfig
     ) {
-        MaterialTheme(colorScheme = colorScheme, typography = KatoriTypography) {
-            CompositionLocalProvider(LocalIndication provides KatoriTactileIndication) {
+        MaterialTheme(colorScheme = colorScheme, typography = NivaTypography) {
+            CompositionLocalProvider(LocalIndication provides NivaTactileIndication) {
                 content()
             }
         }
@@ -352,16 +352,16 @@ fun KatoriTheme(
 
 @Composable
 fun DotGridBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     Box(modifier = modifier.fillMaxSize().background(p.bg), content = content)
 }
 
 @Composable
-fun KatoriSurface(
+fun NivaSurface(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 14.dp,
-    backgroundColor: Color = LocalKatoriPalette.current.tonal1,
-    borderColor: Color = LocalKatoriPalette.current.hairline,
+    backgroundColor: Color = LocalNivaPalette.current.tonal1,
+    borderColor: Color = LocalNivaPalette.current.hairline,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -388,14 +388,14 @@ fun KatoriSurface(
 }
 
 @Composable
-fun KatoriChip(
+fun NivaChip(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     backgroundColor: Color? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val shape = RoundedCornerShape(10.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -420,8 +420,8 @@ fun KatoriChip(
 }
 
 @Composable
-fun KatoriEmblem(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
-    val p = LocalKatoriPalette.current
+fun NivaEmblem(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val p = LocalNivaPalette.current
     Box(
         modifier = modifier
             .size(36.dp)
@@ -454,12 +454,12 @@ fun KatoriEmblem(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
 }
 
 /**
- * Functional Signature Steaming Katori Bowl Arc:
+ * Functional Signature Steaming Niva Bowl Arc:
  * - Physically fills up toward daily calorie target (`fillFraction` 0f..1f)
  * - Three delicate steam wisps subtly breathe & rise when goalReached is true (calm, tactile, never flashy)
  */
 @Composable
-fun KatoriBowlArc(
+fun NivaBowlArc(
     protPct: Int,
     carbPct: Int,
     fatPct: Int,
@@ -468,7 +468,7 @@ fun KatoriBowlArc(
     goalReached: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val spec = remember { spring<Float>(dampingRatio = 0.78f, stiffness = 220f) }
     val clampedFill = fillFraction.coerceIn(0f, 1f)
     val totalSweep = if (hasData) 180f * clampedFill else 0f
@@ -546,7 +546,7 @@ fun FoodMetaText(
     fontSize: TextUnit = 13.5.sp,
     spacing: Dp = 12.dp
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val resolvedColor = color ?: if (p.isDark) Color(0xFFB5AEA3) else p.inkSub
     val clean = items.filter { it.isNotBlank() }
     if (clean.isEmpty()) return
@@ -559,7 +559,7 @@ fun FoodMetaText(
             Text(
                 text = chunk,
                 style = TextStyle(
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontWeight = FontWeight.Medium,
                     fontSize = fontSize,
                     fontFeatureSettings = "tnum",
@@ -588,7 +588,7 @@ fun TopScrollFade(
         label = "topScrollFadeAlpha"
     )
     if (fadeAlpha <= 0.01f) return
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     Box(
         modifier = modifier
             .fillMaxWidth()

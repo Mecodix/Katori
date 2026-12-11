@@ -1,4 +1,4 @@
-package com.katori.ifct.ui
+package com.niva.ui
 
 import android.content.Intent
 import android.net.Uri
@@ -11,7 +11,7 @@ import androidx.compose.material3.SwitchDefaults
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
-import com.katori.ifct.data.GoogleDriveBackupService
+import com.niva.data.GoogleDriveBackupService
 import java.time.LocalDate
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -110,6 +110,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Sync
@@ -152,16 +153,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.IfctConstants
-import com.katori.ifct.model.IfctMath
-import com.katori.ifct.ui.theme.FoodMetaText
-import com.katori.ifct.ui.theme.KatoriChip
-import com.katori.ifct.ui.theme.KatoriEasing
-import com.katori.ifct.ui.theme.KatoriFonts
-import com.katori.ifct.ui.theme.KatoriSurface
-import com.katori.ifct.ui.theme.LocalKatoriPalette
-import com.katori.ifct.ui.theme.TopScrollFade
+import com.niva.model.FoodItem
+import com.niva.model.IfctConstants
+import com.niva.model.IfctMath
+import com.niva.ui.theme.FoodMetaText
+import com.niva.ui.theme.NivaChip
+import com.niva.ui.theme.NivaEasing
+import com.niva.ui.theme.NivaFonts
+import com.niva.ui.theme.NivaSurface
+import com.niva.ui.theme.LocalNivaPalette
+import com.niva.ui.theme.TopScrollFade
 import java.util.Locale
 import kotlin.math.roundToInt
 import androidx.compose.material3.BottomSheetDefaults
@@ -180,11 +181,11 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreHubScreen(
-    ui: KatoriUiState,
-    vm: KatoriViewModel,
+    ui: NivaUiState,
+    vm: NivaViewModel,
     bottomPadding: PaddingValues
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val haptic = LocalHapticFeedback.current
     val targets = IfctMath.effectiveTargets(ui.profileKey, ui.bodyProfile)
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -230,6 +231,9 @@ fun MoreHubScreen(
             runCatching {
                 val raw = hubContext.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
                 if (raw.isNotBlank()) vm.importFullBackupJson(raw)
+                else vm.onDriveAuthMessage("Selected file was empty")
+            }.onFailure {
+                vm.onDriveAuthMessage("Couldn't read selected backup file")
             }
         }
     }
@@ -241,8 +245,11 @@ fun MoreHubScreen(
             val authRes = Identity.getAuthorizationClient(hubContext).getAuthorizationResultFromIntent(actRes.data)
             val tok = authRes.accessToken
             if (!tok.isNullOrBlank()) {
-                if (pendingDriveAction == "restore") vm.restoreBackupFromDrive(tok)
-                else vm.syncBackupToDrive(tok, silent = false)
+                when (pendingDriveAction) {
+                    "restore" -> vm.restoreBackupFromDrive(tok)
+                    "enable" -> vm.enableDriveAutoBackup(tok)
+                    else -> vm.syncBackupToDrive(tok, silent = false)
+                }
             } else {
                 vm.onDriveAuthMessage("Google Drive sign-in cancelled")
             }
@@ -267,8 +274,11 @@ fun MoreHubScreen(
                     } else {
                         val tok = res.accessToken
                         if (!tok.isNullOrBlank()) {
-                            if (action == "restore") vm.restoreBackupFromDrive(tok)
-                            else vm.syncBackupToDrive(tok, silent = false)
+                            when (action) {
+                                "restore" -> vm.restoreBackupFromDrive(tok)
+                                "enable" -> vm.enableDriveAutoBackup(tok)
+                                else -> vm.syncBackupToDrive(tok, silent = false)
+                            }
                         }
                     }
                 }
@@ -316,7 +326,7 @@ fun MoreHubScreen(
                             ) {
                                 Text(
                                     text = "NUTRITION TRENDS",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.5.sp,
                                     letterSpacing = 1.0.sp,
@@ -325,13 +335,13 @@ fun MoreHubScreen(
                                 Column {
                                     Text(
                                         text = if (ui.trendsSummary.daysLogged > 0) "${String.format(Locale.US, "%,d", ui.trendsSummary.avgKcal)} kcal avg" else "7-Day Insights",
-                                        style = TextStyle(fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 23.sp, fontFeatureSettings = "tnum", color = p.ink),
+                                        style = TextStyle(fontFamily = NivaFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 23.sp, fontFeatureSettings = "tnum", color = p.ink),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = if (ui.trendsSummary.daysLogged > 0) "${ui.trendsSummary.daysLogged} of 7 days logged" else "Averages and shortfalls",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 12.5.sp,
                                         color = p.inkDim
                                     )
@@ -396,14 +406,14 @@ fun MoreHubScreen(
                                             }
                                             .padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
-                                        Text("+ New", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
+                                        Text("+ New", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
                                     }
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text("Recipes", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
+                                    Text("Recipes", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
                                     Text(
                                         text = "$recipeCount saved",
-                                        style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.inkDim)
+                                        style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.inkDim)
                                     )
                                 }
                             }
@@ -437,14 +447,14 @@ fun MoreHubScreen(
                                             }
                                             .padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
-                                        Text("+ New", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
+                                        Text("+ New", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
                                     }
                                 }
                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text("Custom Foods", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
+                                    Text("Custom Foods", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
                                     Text(
                                         text = "$customOnlyCount saved",
-                                        style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.inkDim)
+                                        style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.inkDim)
                                     )
                                 }
                             }
@@ -470,9 +480,9 @@ fun MoreHubScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Icon(Icons.Rounded.EmojiEvents, null, tint = p.acc, modifier = Modifier.size(17.dp))
-                                    Text("Top Foods", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
+                                    Text("Top Foods", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
                                 }
-                                Text("${ui.db?.nutrients?.size ?: 209} Nutrients", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, color = p.inkDim)
+                                Text("${ui.db?.nutrients?.size ?: 209} Nutrients", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, color = p.inkDim)
                             }
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -490,7 +500,7 @@ fun MoreHubScreen(
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 6.dp)
                                         ) {
-                                            Text(label, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
+                                            Text(label, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
                                         }
                                     }
                                     Spacer(Modifier.width(18.dp))
@@ -535,7 +545,6 @@ fun MoreHubScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.toggleHideZeros()
@@ -546,14 +555,14 @@ fun MoreHubScreen(
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text(
                                 text = "Hide Zero Nutrients",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                                 color = p.ink
                             )
                             Text(
                                 text = "Only show present nutrients in breakdown",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 12.5.sp,
                                 color = p.inkDim
                             )
@@ -628,7 +637,7 @@ fun MoreHubScreen(
         )
     }
 
-    // Safety Dialog: Existing katori_backup.json found in newly picked folder (never silently overwrite!)
+    // Safety Dialog: Existing niva_backup.json found in newly picked folder (never silently overwrite!)
     val existingSummary = ui.pendingExistingBackupSummary
     if (existingSummary != null) {
         AlertDialog(
@@ -639,7 +648,7 @@ fun MoreHubScreen(
             title = {
                 Text(
                     text = "Existing Backup Found",
-                    fontFamily = KatoriFonts.Signature,
+                    fontFamily = NivaFonts.Signature,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp,
                     color = p.ink
@@ -648,7 +657,7 @@ fun MoreHubScreen(
             text = {
                 Text(
                     text = "Found a saved backup in ${ui.localBackupFolderName ?: "this folder"} with $existingSummary. Restore it instead of overwriting?",
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp,
                     color = p.inkSub
@@ -656,12 +665,12 @@ fun MoreHubScreen(
             },
             confirmButton = {
                 TextButton(onClick = { vm.confirmRestoreExistingFolderBackup() }) {
-                    Text("Restore Backup", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                    Text("Restore Backup", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { vm.confirmOverwriteExistingFolderBackup() }) {
-                    Text("Overwrite", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+                    Text("Overwrite", fontFamily = NivaFonts.Manrope, color = p.inkSub)
                 }
             }
         )
@@ -680,7 +689,7 @@ fun MoreHubScreen(
             title = {
                 Text(
                     text = if (isDownloading) "Downloading v${updateInfo.latestVersion}" else "Niva v${updateInfo.latestVersion} Available",
-                    fontFamily = KatoriFonts.Signature,
+                    fontFamily = NivaFonts.Signature,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp,
                     color = p.ink
@@ -690,7 +699,7 @@ fun MoreHubScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = updateInfo.releaseNotes,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontSize = 13.5.sp,
                         lineHeight = 19.sp,
                         color = p.inkSub
@@ -714,7 +723,7 @@ fun MoreHubScreen(
                             }
                             Text(
                                 text = ui.apkDownloadLabel ?: "Downloading…",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 12.sp,
                                 color = p.inkDim
@@ -743,13 +752,13 @@ fun MoreHubScreen(
                             }
                         }
                     }) {
-                        Text("Download & Install", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                        Text("Download & Install", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { vm.dismissAppUpdateDialog() }) {
-                    Text(if (isDownloading) "Cancel" else "Later", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+                    Text(if (isDownloading) "Cancel" else "Later", fontFamily = NivaFonts.Manrope, color = p.inkSub)
                 }
             }
         )
@@ -807,10 +816,10 @@ fun MoreHubScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Backup & Sync", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
+                        Text("Backup & Sync", fontFamily = NivaFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
                         Text(
                             text = "Done",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = p.acc,
@@ -853,7 +862,7 @@ fun MoreHubScreen(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "SAFELY PACKED IN EVERY BACKUP",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.5.sp,
                             letterSpacing = 0.9.sp,
@@ -889,7 +898,7 @@ fun MoreHubScreen(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = title,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 11.5.sp,
                                                 color = p.ink,
@@ -898,7 +907,7 @@ fun MoreHubScreen(
                                             )
                                             Text(
                                                 text = meta,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontSize = 10.5.sp,
                                                 color = p.inkDim,
                                                 maxLines = 1
@@ -928,7 +937,7 @@ fun MoreHubScreen(
                                 Icon(Icons.Rounded.FolderOpen, null, tint = p.acc, modifier = Modifier.size(15.dp))
                                 Text(
                                     text = "Local Auto-Backup Folder",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,
                                     color = p.ink
@@ -943,7 +952,7 @@ fun MoreHubScreen(
                             }
                             Text(
                                 text = localStatus,
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 12.5.sp,
                                 color = if (localEnabled) p.good else p.inkDim,
                                 maxLines = 1,
@@ -967,26 +976,26 @@ fun MoreHubScreen(
                     }
                     if (localEnabled) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            KatoriChip(
+                            NivaChip(
                                 backgroundColor = p.tonal2,
                                 onClick = { vm.syncLocalFolderBackup(silent = false) },
                                 modifier = Modifier.weight(1f).height(36.dp)
                             ) {
-                                Text(if (ui.isSavingLocalBackup) "Saving…" else "Save Now", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.acc)
+                                Text(if (ui.isSavingLocalBackup) "Saving…" else "Save Now", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.acc)
                             }
-                            KatoriChip(
+                            NivaChip(
                                 backgroundColor = p.tonal2,
                                 onClick = { vm.restoreLocalFolderBackup() },
                                 modifier = Modifier.weight(1f).height(36.dp)
                             ) {
-                                Text("Restore", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
+                                Text("Restore", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
                             }
-                            KatoriChip(
+                            NivaChip(
                                 backgroundColor = p.tonal2,
                                 onClick = { pickBackupFolderLauncher.launch(null) },
                                 modifier = Modifier.weight(1f).height(36.dp)
                             ) {
-                                Text("Folder", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
+                                Text("Folder", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
                             }
                         }
                     }
@@ -1004,7 +1013,7 @@ fun MoreHubScreen(
                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                             Text(
                                 text = "Google Drive Auto-Backup",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                                 color = p.ink
@@ -1018,7 +1027,7 @@ fun MoreHubScreen(
                             }
                             Text(
                                 text = driveStatus,
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 12.5.sp,
                                 color = if (ui.driveAutoBackupEnabled) p.good else p.inkDim,
                                 maxLines = 1,
@@ -1028,7 +1037,7 @@ fun MoreHubScreen(
                         Switch(
                             checked = ui.driveAutoBackupEnabled,
                             onCheckedChange = { wantOn ->
-                                if (wantOn) triggerDriveAction("sync")
+                                if (wantOn) triggerDriveAction("enable")
                                 else vm.setDriveAutoBackupEnabled(false)
                             },
                             colors = SwitchDefaults.colors(
@@ -1042,45 +1051,54 @@ fun MoreHubScreen(
                     }
                     if (ui.driveAutoBackupEnabled) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            KatoriChip(
+                            NivaChip(
                                 backgroundColor = p.tonal2,
                                 onClick = { triggerDriveAction("sync") },
                                 modifier = Modifier.weight(1f).height(38.dp)
                             ) {
-                                Text(if (ui.isSyncingDrive) "Syncing…" else "Sync Now", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
+                                Text(if (ui.isSyncingDrive) "Syncing…" else "Sync Now", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
                             }
-                            KatoriChip(
+                            NivaChip(
                                 backgroundColor = p.tonal2,
                                 onClick = { triggerDriveAction("restore") },
                                 modifier = Modifier.weight(1f).height(38.dp)
                             ) {
-                                Text("Restore Cloud", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub)
+                                Text("Restore Cloud", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub)
                             }
+                        }
+                    }
+
+                    val sheetMsg = ui.snackMessage
+                    if (!sheetMsg.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(p.tonal2)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.CheckCircleOutline, null, tint = p.acc, modifier = Modifier.size(15.dp))
+                            Text(
+                                text = sheetMsg,
+                                fontFamily = NivaFonts.Manrope,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.5.sp,
+                                color = p.inkSub,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
 
                     HorizontalDivider(thickness = 0.6.dp, color = p.sep)
 
-                    // Compact manual file & share strip (no redundant Local Backup block)
+                    // Single clean share action + optional .json file import (zero duplicate local backup buttons)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        KatoriChip(
-                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
-                            onClick = { exportBackupLauncher.launch("niva-backup-${LocalDate.now()}.json") },
-                            modifier = Modifier.weight(1f).height(36.dp)
-                        ) {
-                            Text("Export", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
-                        }
-                        KatoriChip(
-                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
-                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                            modifier = Modifier.weight(1f).height(36.dp)
-                        ) {
-                            Text("Import", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
-                        }
-                        KatoriChip(
+                        NivaChip(
                             backgroundColor = p.tonal2.copy(alpha = 0.7f),
                             onClick = {
                                 val text = vm.buildShareSummaryText()
@@ -1090,13 +1108,20 @@ fun MoreHubScreen(
                                 }
                                 hubContext.startActivity(Intent.createChooser(intent, "Share Daily Log"))
                             },
-                            modifier = Modifier.weight(1f).height(36.dp)
+                            modifier = Modifier.weight(1.3f).height(36.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.Share, null, tint = p.inkSub, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Share", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
+                                Spacer(Modifier.width(5.dp))
+                                Text("Share Summary", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
                             }
+                        }
+                        NivaChip(
+                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
+                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                            modifier = Modifier.weight(1f).height(36.dp)
+                        ) {
+                            Text("Import .json", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
                         }
                     }
                 }
@@ -1111,18 +1136,18 @@ fun MoreHubScreen(
             onDismissRequest = { showPasteBackupDialog = false },
             containerColor = p.tonal1,
             titleContentColor = p.ink,
-            title = { Text("Paste Backup JSON", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text("Paste Backup JSON", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = jsonInput,
                         onValueChange = { jsonInput = it; errorMsg = null },
-                        label = { Text("Paste Niva JSON", fontFamily = KatoriFonts.Manrope) },
+                        label = { Text("Paste Niva JSON", fontFamily = NivaFonts.Manrope) },
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (errorMsg != null) {
-                        Text(errorMsg!!, fontFamily = KatoriFonts.Manrope, fontSize = 13.5.sp, color = p.danger)
+                        Text(errorMsg!!, fontFamily = NivaFonts.Manrope, fontSize = 13.5.sp, color = p.danger)
                     }
                 }
             },
@@ -1131,12 +1156,12 @@ fun MoreHubScreen(
                     if (vm.importFullBackupJson(jsonInput)) showPasteBackupDialog = false
                     else errorMsg = "Invalid Niva Backup JSON."
                 }) {
-                    Text("Restore", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                    Text("Restore", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPasteBackupDialog = false }) {
-                    Text("Cancel", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+                    Text("Cancel", fontFamily = NivaFonts.Manrope, color = p.inkSub)
                 }
             }
         )
@@ -1175,7 +1200,7 @@ fun MoreHubScreen(
                 )
                 Text(
                     text = "Databases & Guidelines",
-                    fontFamily = KatoriFonts.Signature,
+                    fontFamily = NivaFonts.Signature,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 22.sp,
                     color = p.ink
@@ -1193,14 +1218,14 @@ fun MoreHubScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(if (badge == "USDA_SYNC") Modifier.clip(RoundedCornerShape(14.dp)).clickable { showRepoDialog = true } else Modifier)
+                                .then(if (badge == "USDA_SYNC") Modifier.clickable { showRepoDialog = true } else Modifier)
                                 .padding(vertical = 7.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(title, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
-                                Text(desc, fontFamily = KatoriFonts.Manrope, fontSize = 12.5.sp, color = p.inkSub)
+                                Text(title, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink)
+                                Text(desc, fontFamily = NivaFonts.Manrope, fontSize = 12.5.sp, color = p.inkSub)
                             }
                             if (badge == "USDA_SYNC" || badge == "RULES_SYNC") {
                                 val busy = if (badge == "USDA_SYNC") ui.isSyncingUsda else ui.isSyncingRules
@@ -1218,12 +1243,12 @@ fun MoreHubScreen(
                                 ) {
                                     Icon(Icons.Rounded.Sync, "Sync", tint = p.acc, modifier = Modifier.size(13.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text(if (busy) "Syncing…" else "Update", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
+                                    Text(if (busy) "Syncing…" else "Update", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc)
                                 }
                             } else {
                                 Text(
                                     text = badge,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.5.sp,
                                     color = if (badge == "Offline") p.good else p.inkDim
@@ -1245,12 +1270,12 @@ fun MoreHubScreen(
             onDismissRequest = { showRepoDialog = false },
             containerColor = p.tonal1,
             titleContentColor = p.ink,
-            title = { Text("GitHub OTA Sync Repo", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text("GitHub OTA Sync Repo", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 OutlinedTextField(
                     value = repoInput,
                     onValueChange = { repoInput = it },
-                    label = { Text("GitHub Repo (owner/repo)", fontFamily = KatoriFonts.Manrope, fontSize = 13.5.sp) },
+                    label = { Text("GitHub Repo (owner/repo)", fontFamily = NivaFonts.Manrope, fontSize = 13.5.sp) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1261,12 +1286,12 @@ fun MoreHubScreen(
                     vm.checkUsdaUpdateNow()
                     showRepoDialog = false
                 }) {
-                    Text("Save & Check", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                    Text("Save & Check", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRepoDialog = false }) {
-                    Text("Cancel", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+                    Text("Cancel", fontFamily = NivaFonts.Manrope, color = p.inkSub)
                 }
             }
         )
@@ -1280,7 +1305,7 @@ private fun BentoTile(
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -1308,7 +1333,7 @@ private fun SlimUtilityRow(
     value: String,
     onClick: () -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1319,7 +1344,7 @@ private fun SlimUtilityRow(
     ) {
         Text(
             text = title,
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             color = p.ink
@@ -1327,7 +1352,7 @@ private fun SlimUtilityRow(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = value,
-                style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 13.5.sp, fontFeatureSettings = "tnum", color = p.inkDim),
+                style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 13.5.sp, fontFeatureSettings = "tnum", color = p.inkDim),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1341,8 +1366,8 @@ private fun SlimUtilityRow(
  * and automatic focus/panel dismissal when the system keyboard hides!
  */
 @Composable
-fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
-    val p = LocalKatoriPalette.current
+fun LeaderboardScreen(ui: NivaUiState, vm: NivaViewModel) {
+    val p = LocalNivaPalette.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
@@ -1457,7 +1482,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 
             Text(
                 text = "TOP FOODS",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.5.sp,
                 letterSpacing = 2.1.sp,
@@ -1509,7 +1534,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             text = {
                                 Text(
                                     text = label,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 14.sp,
                                     color = if (selected) p.acc else p.ink
@@ -1570,7 +1595,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Row(verticalAlignment = Alignment.Top) {
                             Text(
                                 text = "Top ",
-                                fontFamily = KatoriFonts.Signature,
+                                fontFamily = NivaFonts.Signature,
                                 fontWeight = FontWeight.Normal,
                                 fontSize = 31.sp,
                                 lineHeight = 34.sp,
@@ -1579,7 +1604,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     text = commonName,
-                                    fontFamily = KatoriFonts.Signature,
+                                    fontFamily = NivaFonts.Signature,
                                     fontWeight = FontWeight.Normal,
                                     fontStyle = FontStyle.Italic,
                                     fontSize = 31.sp,
@@ -1610,7 +1635,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "rich foods",
-                            fontFamily = KatoriFonts.Signature,
+                            fontFamily = NivaFonts.Signature,
                             fontWeight = FontWeight.Normal,
                             fontSize = 31.sp,
                             lineHeight = 34.sp,
@@ -1639,7 +1664,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Text(
                                 text = basisLabel,
                                 style = TextStyle(
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp,
                                     fontFeatureSettings = "tnum",
@@ -1682,7 +1707,6 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         color = if (active) p.acc.copy(alpha = 0.55f) else p.hairline,
                                         shape = RoundedCornerShape(50)
                                     )
-                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         vm.setLeaderNutrient(code)
@@ -1695,7 +1719,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Box(Modifier.size(6.5.dp).clip(CircleShape).background(dotColor))
                                 Text(
                                     text = label,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 13.sp,
                                     color = if (active) p.ink else p.inkDim
@@ -1715,7 +1739,6 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     color = if (nutSearchActive) p.acc.copy(alpha = 0.55f) else p.hairline,
                                     shape = RoundedCornerShape(50)
                                 )
-                                .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     nutSearchActive = !nutSearchActive
@@ -1725,7 +1748,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Icon(Icons.Rounded.Search, "All nutrients", tint = if (nutSearchActive) p.acc else p.inkDim, modifier = Modifier.size(14.dp))
                             Text(
                                 text = "All ${ui.db?.nutrients?.size ?: 209}",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
                                 color = if (nutSearchActive) p.ink else p.inkDim
@@ -1768,7 +1791,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 if (nutQuery.isEmpty()) {
                                     Text(
                                         text = "Search ${ui.db?.nutrients?.size ?: 209} nutrients…",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 14.sp,
                                         color = p.inkDim,
                                         maxLines = 1,
@@ -1781,7 +1804,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     singleLine = true,
                                     cursorBrush = SolidColor(p.acc),
                                     textStyle = TextStyle(
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 14.sp,
                                         color = p.ink
@@ -1816,7 +1839,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 if (matchedNutrients.isEmpty()) {
                                     Text(
                                         text = "No matching nutrient.",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 13.5.sp,
                                         color = p.inkDim,
                                         modifier = Modifier.padding(14.dp)
@@ -1827,7 +1850,6 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
                                                 .clickable {
                                                     vm.setLeaderNutrient(n.code)
                                                     nutQuery = ""
@@ -1840,7 +1862,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         ) {
                                             Text(
                                                 text = cn,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp,
                                                 color = p.ink,
@@ -1848,7 +1870,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f)
                                             )
-                                            Text(n.unit, fontFamily = KatoriFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim)
+                                            Text(n.unit, fontFamily = NivaFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim)
                                         }
                                         if (idx < matchedNutrients.take(8).lastIndex) {
                                             HorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp), thickness = 0.6.dp, color = p.sep)
@@ -1874,7 +1896,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             item(key = "lb_usda_note") {
                 Text(
                     text = "USDA Whole Foods (not measured in IFCT 2017)",
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontWeight = FontWeight.Medium,
                     fontSize = 12.sp,
                     color = p.inkDim,
@@ -1885,7 +1907,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 
         if (ranked.isEmpty()) {
             item(key = "lb_empty_chick") {
-                EmptyChickKatoriState(
+                EmptyBowlState(
                     nutrientName = commonName,
                     nutrientCode = ui.leaderNutrient,
                     dietKey = ui.leaderDiet,
@@ -1906,7 +1928,6 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
                     .clickable {
                         focusManager.clearFocus()
                         vm.cacheCatalogFood(food); vm.openFoodInExplore(food.code)
@@ -1919,7 +1940,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     ) {
                         Text(
                             text = "${idx + 1}",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.5.sp,
                             color = if (idx < 3) p.acc else p.inkDim,
@@ -1928,7 +1949,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
                                 text = food.name,
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 color = p.ink,
@@ -1947,7 +1968,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         } ?: fmt.value
                         Text(
                             text = "$cleanVal ${fmt.unit}",
-                            style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFeatureSettings = "tnum", color = p.good)
+                            style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFeatureSettings = "tnum", color = p.good)
                         )
                         Spacer(Modifier.width(10.dp))
                         Box(
@@ -1995,13 +2016,13 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 }
 
 @Composable
-private fun EmptyChickKatoriState(
+private fun EmptyBowlState(
     nutrientName: String,
     nutrientCode: String,
     dietKey: String,
     onResetDiet: (() -> Unit)?
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val inf = rememberInfiniteTransition(label = "chickEmpty")
     val bob by inf.animateFloat(
         initialValue = -2.5f,
@@ -2152,7 +2173,7 @@ private fun EmptyChickKatoriState(
                 }
                 drawPath(path = beakPath, color = p.acc)
 
-                // Katori Bowl in foreground (clean semi-circle matching Explore bowl)
+                // Niva Bowl in foreground (clean semi-circle matching Explore bowl)
                 val bowlLeft = w * 0.18f
                 val bowlRight = w * 0.82f
                 val bowlTop = h * 0.56f
@@ -2202,7 +2223,7 @@ private fun EmptyChickKatoriState(
         Spacer(Modifier.height(10.dp))
         Text(
             text = headline,
-            fontFamily = KatoriFonts.Signature,
+            fontFamily = NivaFonts.Signature,
             fontWeight = FontWeight.Medium,
             fontSize = 21.sp,
             color = p.ink,
@@ -2211,7 +2232,7 @@ private fun EmptyChickKatoriState(
         Spacer(Modifier.height(6.dp))
         Text(
             text = subline,
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontSize = 13.5.sp,
             lineHeight = 19.sp,
             color = p.inkSub,
@@ -2229,7 +2250,7 @@ private fun EmptyChickKatoriState(
             ) {
                 Text(
                     text = "Show All Diets",
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = p.acc
@@ -2304,8 +2325,8 @@ private val CUSTOM_NUTRIENT_GROUPS: List<Pair<String, List<NutrientInputSpec>>> 
  * - Tap any saved custom food to edit it in-place
  */
 @Composable
-fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
-    val p = LocalKatoriPalette.current
+fun CustomFoodsScreen(ui: NivaUiState, vm: NivaViewModel) {
+    val p = LocalNivaPalette.current
     val focusManager = LocalFocusManager.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listState = rememberLazyListState()
@@ -2452,11 +2473,11 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             targetState = showEditor,
             transitionSpec = {
                 if (targetState) {
-                    (slideInHorizontally(tween(300, easing = KatoriEasing)) { it / 3 } + fadeIn(tween(220, easing = KatoriEasing))) togetherWith
-                        (slideOutHorizontally(tween(240, easing = KatoriEasing)) { -it / 5 } + fadeOut(tween(180)))
+                    (slideInHorizontally(tween(300, easing = NivaEasing)) { it / 3 } + fadeIn(tween(220, easing = NivaEasing))) togetherWith
+                        (slideOutHorizontally(tween(240, easing = NivaEasing)) { -it / 5 } + fadeOut(tween(180)))
                 } else {
-                    (slideInHorizontally(tween(280, easing = KatoriEasing)) { -it / 5 } + fadeIn(tween(220, easing = KatoriEasing))) togetherWith
-                        (slideOutHorizontally(tween(260, easing = KatoriEasing)) { it / 3 } + fadeOut(tween(180)))
+                    (slideInHorizontally(tween(280, easing = NivaEasing)) { -it / 5 } + fadeIn(tween(220, easing = NivaEasing))) togetherWith
+                        (slideOutHorizontally(tween(260, easing = NivaEasing)) { it / 3 } + fadeOut(tween(180)))
                 }
             },
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -2486,7 +2507,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "Your personal foods",
-                                fontFamily = KatoriFonts.Signature,
+                                fontFamily = NivaFonts.Signature,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 22.sp,
                                 color = p.ink,
@@ -2494,7 +2515,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             )
                             Text(
                                 text = "Save protein powders, packaged labels, or everyday staples with full vitamin and mineral tracking.",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 14.sp,
                                 lineHeight = 19.sp,
                                 color = p.inkDim,
@@ -2502,7 +2523,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 modifier = Modifier.widthIn(max = 260.dp)
                             )
                             Spacer(Modifier.height(6.dp))
-                            KatoriChip(
+                            NivaChip(
                                 active = true,
                                 onClick = {
                                     resetForm()
@@ -2516,7 +2537,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Add Custom Food", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = p.accInk)
+                                    Text("Add Custom Food", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = p.accInk)
                                 }
                             }
                         }
@@ -2537,15 +2558,15 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                    Text(item.name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(item.name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Spacer(Modifier.height(2.dp))
                                     FoodMetaText(
                                         items = listOf("$kc kcal", "${pr}g P", IfctMath.formatQuantity(item, serv))
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    KatoriChip(onClick = { vm.addToThali(item.code, serv) }, modifier = Modifier.height(30.dp)) {
-                                        Text("+ Log", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc, modifier = Modifier.padding(horizontal = 10.dp))
+                                    NivaChip(onClick = { vm.addToThali(item.code, serv) }, modifier = Modifier.height(30.dp)) {
+                                        Text("+ Log", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc, modifier = Modifier.padding(horizontal = 10.dp))
                                     }
                                     Box(
                                         modifier = Modifier.size(30.dp).clip(CircleShape).clickable { vm.deleteCustomFood(item.code) },
@@ -2575,7 +2596,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     // 1. Live Calorie Preview + Borderless Name Field + Segmented Controls + Compact 2x2 Macros
                     item(key = "cf_core") {
                         val liveKcal = kcal.toIntOrNull() ?: autoKcal
-                        val animCfKcal by animateIntAsState(liveKcal, tween(260, easing = KatoriEasing), label = "cfKcal")
+                        val animCfKcal by animateIntAsState(liveKcal, tween(260, easing = NivaEasing), label = "cfKcal")
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -2588,12 +2609,12 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(
                                         text = String.format(Locale.US, "%,d", animCfKcal),
-                                        style = TextStyle(fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, lineHeight = 38.sp, fontFeatureSettings = "tnum", color = p.ink)
+                                        style = TextStyle(fontFamily = NivaFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 36.sp, lineHeight = 38.sp, fontFeatureSettings = "tnum", color = p.ink)
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = if (isTablet) "kcal / tab" else "kcal / ${serving.ifBlank { "100" }}g",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 13.5.sp,
                                         color = p.inkDim,
@@ -2614,7 +2635,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "FOOD OR SUPPLEMENT NAME",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
                                     letterSpacing = 0.8.sp,
@@ -2632,7 +2653,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     if (name.isEmpty()) {
                                         Text(
                                             text = "e.g., Homemade Paneer Paratha or Whey",
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontSize = 14.sp,
                                             color = p.inkDim.copy(alpha = 0.7f),
                                             maxLines = 1,
@@ -2645,7 +2666,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         singleLine = true,
                                         cursorBrush = SolidColor(p.acc),
                                         textStyle = TextStyle(
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.sp,
                                             color = p.ink
@@ -2659,7 +2680,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     text = "SERVING UNIT",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
                                     letterSpacing = 0.8.sp,
@@ -2720,7 +2741,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     Text(
                                         text = "Diet Type",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 14.sp,
                                         color = p.inkSub
@@ -2733,7 +2754,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(curDiet.third))
                                             Text(
                                                 text = curDiet.second,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp,
                                                 color = p.ink
@@ -2757,7 +2778,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                             Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotCol))
                                                             Text(
                                                                 text = label,
-                                                                fontFamily = KatoriFonts.Manrope,
+                                                                fontFamily = NivaFonts.Manrope,
                                                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
                                                                 fontSize = 14.sp,
                                                                 color = if (sel) p.acc else p.ink
@@ -2782,7 +2803,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = if (isTablet) "MACROS PER 1 TABLET" else "MACROS PER ${serving.ifBlank { "100" }}G SERVING",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
                                     letterSpacing = 0.8.sp,
@@ -2823,7 +2844,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = groupTitle,
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
                                         color = p.ink
@@ -2831,7 +2852,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = "$filledCount/${specs.size}",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 13.5.sp,
                                         color = if (filledCount > 0) p.acc else p.inkDim
@@ -2892,7 +2913,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 14.dp)
                 ) {
                     val canSave = name.isNotBlank()
-                    KatoriChip(
+                    NivaChip(
                         active = canSave,
                         backgroundColor = if (canSave) p.acc else p.tonal2,
                         onClick = {
@@ -2937,7 +2958,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     ) {
                         Text(
                             text = if (editingCode != null) "Save Changes" else "Save & Add to Log",
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 14.5.sp,
                             color = if (canSave) p.accInk else p.inkDim
@@ -2957,7 +2978,7 @@ fun CustomSegmentedTrack(
     selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val count = options.size.coerceAtLeast(1)
     val activePillBg = p.tonal2
 
@@ -3013,7 +3034,7 @@ fun CustomSegmentedTrack(
                     }
                     Text(
                         text = label,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         fontSize = 13.5.sp,
                         color = textColor,
@@ -3036,7 +3057,7 @@ fun CompactNumPill(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val focusReq = remember { FocusRequester() }
     Column(
         modifier = modifier
@@ -3052,7 +3073,7 @@ fun CompactNumPill(
     ) {
         Text(
             text = label,
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
             color = p.inkSub,
@@ -3072,7 +3093,7 @@ fun CompactNumPill(
                     Text(
                         text = placeholder,
                         style = TextStyle(
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
                             fontFeatureSettings = "tnum",
@@ -3087,7 +3108,7 @@ fun CompactNumPill(
                     cursorBrush = SolidColor(p.acc),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         fontFeatureSettings = "tnum",
@@ -3099,7 +3120,7 @@ fun CompactNumPill(
             Spacer(Modifier.width(6.dp))
             Text(
                 text = unit,
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.sp,
                 color = p.inkDim
@@ -3118,7 +3139,7 @@ private fun MetricTilePill(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val focusReq = remember { FocusRequester() }
     Column(
         modifier = modifier
@@ -3133,7 +3154,7 @@ private fun MetricTilePill(
     ) {
         Text(
             text = label.uppercase(Locale.US),
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontWeight = FontWeight.Bold,
             fontSize = 11.5.sp,
             letterSpacing = 0.7.sp,
@@ -3150,7 +3171,7 @@ private fun MetricTilePill(
                     Text(
                         text = placeholder,
                         style = TextStyle(
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                             fontFeatureSettings = "tnum",
@@ -3165,7 +3186,7 @@ private fun MetricTilePill(
                     cursorBrush = SolidColor(p.acc),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = TextStyle(
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                         fontFeatureSettings = "tnum",
@@ -3176,7 +3197,7 @@ private fun MetricTilePill(
             }
             Text(
                 text = unit,
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Medium,
                 fontSize = 12.5.sp,
                 color = p.inkDim,
@@ -3187,8 +3208,8 @@ private fun MetricTilePill(
 }
 
 @Composable
-fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
-    val p = LocalKatoriPalette.current
+fun ProfileAndDataScreen(ui: NivaUiState, vm: NivaViewModel) {
+    val p = LocalNivaPalette.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
@@ -3269,7 +3290,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = String.format(Locale.US, "%,d", animKcal),
                                         style = TextStyle(
-                                            fontFamily = KatoriFonts.Signature,
+                                            fontFamily = NivaFonts.Signature,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 42.sp,
                                             lineHeight = 44.sp,
@@ -3280,7 +3301,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = "kcal / day",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 14.sp,
                                         color = p.inkDim,
@@ -3297,7 +3318,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = badgeText,
                                         style = TextStyle(
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 12.sp,
                                             fontFeatureSettings = "tnum",
@@ -3314,7 +3335,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = "BMR ${String.format(Locale.US, "%,d", targets.bmr)}",
                                         style = TextStyle(
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 12.5.sp,
                                             fontFeatureSettings = "tnum",
@@ -3324,7 +3345,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = "TDEE ${String.format(Locale.US, "%,d", targets.tdee)}",
                                         style = TextStyle(
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 12.5.sp,
                                             fontFeatureSettings = "tnum",
@@ -3373,7 +3394,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = gramsLabel,
                                         style = TextStyle(
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.5.sp,
                                             fontFeatureSettings = "tnum",
@@ -3388,7 +3409,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Text(
                                             text = nameLabel,
                                             style = TextStyle(
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.Medium,
                                                 fontSize = 12.sp,
                                                 fontFeatureSettings = "tnum",
@@ -3425,7 +3446,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             // SECTION 1: BODY & ACTIVITY
-                            Text("BODY & ACTIVITY", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
+                            Text("BODY & ACTIVITY", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
 
                             CustomSegmentedTrack(
                                 options = listOf("Male" to null, "Female" to null),
@@ -3507,7 +3528,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     ) {
                                         Text(
                                             text = "Activity Level",
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Medium,
                                             fontSize = 14.sp,
                                             color = p.inkSub
@@ -3519,14 +3540,14 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             ) {
                                                 Text(
                                                     text = activities[curIdx].second,
-                                                    fontFamily = KatoriFonts.Manrope,
+                                                    fontFamily = NivaFonts.Manrope,
                                                     fontWeight = FontWeight.SemiBold,
                                                     fontSize = 14.sp,
                                                     color = p.acc
                                                 )
                                                 Text(
                                                     text = pals[curIdx],
-                                                    fontFamily = KatoriFonts.Mono,
+                                                    fontFamily = NivaFonts.Mono,
                                                     fontSize = 12.sp,
                                                     letterSpacing = (-0.3).sp,
                                                     color = p.inkDim
@@ -3550,14 +3571,14 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                                 ) {
                                                                     Text(
                                                                         text = title,
-                                                                        fontFamily = KatoriFonts.Manrope,
+                                                                        fontFamily = NivaFonts.Manrope,
                                                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold,
                                                                         fontSize = 14.sp,
                                                                         color = if (sel) p.acc else p.ink
                                                                     )
                                                                     Text(
                                                                         text = pals[idx],
-                                                                        fontFamily = KatoriFonts.Mono,
+                                                                        fontFamily = NivaFonts.Mono,
                                                                         fontSize = 12.5.sp,
                                                                         letterSpacing = (-0.3).sp,
                                                                         color = if (sel) p.acc else p.inkDim
@@ -3565,7 +3586,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                                 }
                                                                 Text(
                                                                     text = desc,
-                                                                    fontFamily = KatoriFonts.Manrope,
+                                                                    fontFamily = NivaFonts.Manrope,
                                                                     fontSize = 12.5.sp,
                                                                     color = p.inkDim
                                                                 )
@@ -3586,7 +3607,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     }
                                     Text(
                                         text = activities[curIdx].third,
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 12.sp,
                                         color = p.inkDim
                                     )
@@ -3597,7 +3618,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 
                             // SECTION 2: GOAL & PROTEIN
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("CALORIE GOAL", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
+                                Text("CALORIE GOAL", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
                                 val goals = listOf("lose" to "Fat Loss", "maintain" to "Maintain", "gain" to "Gain")
                                 val gIdx = goals.indexOfFirst { it.first == bp.goal }.let { if (it >= 0) it else 1 }
                                 CustomSegmentedTrack(
@@ -3631,10 +3652,10 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text("WEEKLY PACE", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                                            Text("WEEKLY PACE", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
                                             Text(
                                                 text = if (bp.goal == "lose") "−$deltaKcal kcal/day" else "+$deltaKcal kcal/day",
-                                                style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.acc)
+                                                style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.acc)
                                             )
                                         }
                                         CustomSegmentedTrack(
@@ -3662,10 +3683,10 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("PROTEIN TARGET", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
+                                    Text("PROTEIN TARGET", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.9.sp, color = p.inkDim)
                                     Text(
                                         text = "${String.format(Locale.US, "%.2f", targets.proteinPerKgUsed).trimEnd('0').trimEnd('.')} g/kg",
-                                        style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.acc)
+                                        style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, fontFeatureSettings = "tnum", color = p.acc)
                                     )
                                 }
                                 CustomSegmentedTrack(
@@ -3678,7 +3699,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 )
                                 Text(
                                     text = protTiers[ptIdx].third,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontSize = 12.sp,
                                     color = p.inkDim
                                 )
@@ -3700,7 +3721,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     Text(
                                         text = "Micronutrient RDA",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
                                         color = p.ink
@@ -3712,7 +3733,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         ) {
                                             Text(
                                                 text = curRda.label,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 13.5.sp,
                                                 color = p.acc
@@ -3732,14 +3753,14 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                         Column {
                                                             Text(
                                                                 text = std.label,
-                                                                fontFamily = KatoriFonts.Manrope,
+                                                                fontFamily = NivaFonts.Manrope,
                                                                 fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold,
                                                                 fontSize = 14.sp,
                                                                 color = if (sel) p.acc else p.ink
                                                             )
                                                             Text(
                                                                 text = std.desc,
-                                                                fontFamily = KatoriFonts.Manrope,
+                                                                fontFamily = NivaFonts.Manrope,
                                                                 fontSize = 12.5.sp,
                                                                 color = p.inkDim
                                                             )
@@ -3773,7 +3794,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("Manual Override", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
+                                        Text("Manual Override", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
                                         if (hasOverride) {
                                             Box(
                                                 modifier = Modifier
@@ -3781,7 +3802,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                     .background(p.accBg)
                                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                                             ) {
-                                                Text("Active", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = p.acc)
+                                                Text("Active", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = p.acc)
                                             }
                                         }
                                     }
@@ -3828,7 +3849,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         if (hasOverride) {
                                             Text(
                                                 text = "Reset to Auto",
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 12.5.sp,
                                                 color = p.acc,
@@ -3864,10 +3885,10 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Micronutrient RDA", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
+                                Text("Micronutrient RDA", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
                                 Box {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Text(curRda.label, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
+                                        Text(curRda.label, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
                                         Icon(Icons.Rounded.ExpandMore, "Select RDA standard", tint = p.inkDim, modifier = Modifier.size(18.dp))
                                     }
                                     DropdownMenu(
@@ -3881,8 +3902,8 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             DropdownMenuItem(
                                                 text = {
                                                     Column {
-                                                        Text(std.label, fontFamily = KatoriFonts.Manrope, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp, color = if (sel) p.acc else p.ink)
-                                                        Text(std.desc, fontFamily = KatoriFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim)
+                                                        Text(std.label, fontFamily = NivaFonts.Manrope, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold, fontSize = 14.sp, color = if (sel) p.acc else p.ink)
+                                                        Text(std.desc, fontFamily = NivaFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim)
                                                     }
                                                 },
                                                 trailingIcon = if (sel) {
@@ -3907,7 +3928,6 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         vm.setProfileKey(prof.key)
@@ -3919,13 +3939,13 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                     Text(
                                         text = prof.title,
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
                                         color = if (selected) p.acc else p.ink
                                     )
                                     Spacer(Modifier.height(2.dp))
-                                    Text(prof.subtitle, fontFamily = KatoriFonts.Manrope, fontSize = 13.5.sp, color = p.inkSub)
+                                    Text(prof.subtitle, fontFamily = NivaFonts.Manrope, fontSize = 13.5.sp, color = p.inkSub)
                                 }
                                 if (selected) {
                                     Icon(Icons.Rounded.Check, null, tint = p.acc, modifier = Modifier.size(19.dp))

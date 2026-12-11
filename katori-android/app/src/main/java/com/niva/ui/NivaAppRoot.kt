@@ -1,4 +1,4 @@
-package com.katori.ifct.ui
+package com.niva.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -112,17 +112,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.IfctMath
-import com.katori.ifct.ui.theme.DotGridBackground
-import com.katori.ifct.ui.theme.FoodMetaText
-import com.katori.ifct.ui.theme.KatoriChip
-import com.katori.ifct.ui.theme.KatoriEasing
-import com.katori.ifct.ui.theme.KatoriEmblem
-import com.katori.ifct.ui.theme.KatoriFonts
-import com.katori.ifct.ui.theme.KatoriTheme
-import com.katori.ifct.ui.theme.LocalKatoriPalette
-import com.katori.ifct.ui.theme.TopScrollFade
+import com.niva.model.FoodItem
+import com.niva.model.IfctMath
+import com.niva.ui.theme.DotGridBackground
+import com.niva.ui.theme.FoodMetaText
+import com.niva.ui.theme.NivaChip
+import com.niva.ui.theme.NivaEasing
+import com.niva.ui.theme.NivaEmblem
+import com.niva.ui.theme.NivaFonts
+import com.niva.ui.theme.NivaTheme
+import com.niva.ui.theme.LocalNivaPalette
+import com.niva.ui.theme.TopScrollFade
 import java.util.Locale
 import kotlin.math.roundToInt
 import androidx.compose.material3.BottomSheetDefaults
@@ -133,8 +133,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
-fun KatoriAppRoot(
-    vm: KatoriViewModel,
+fun NivaAppRoot(
+    vm: NivaViewModel,
     onThemeModeChanged: (String) -> Unit
 ) {
     val ui by vm.ui.collectAsState()
@@ -171,7 +171,7 @@ fun KatoriAppRoot(
         }
     }
 
-    val canNavigateBack = showBarcodeScanner || ui.searchExpanded || ui.showAppearanceSheet || ui.subRoute != SubRoute.NONE || ui.activeTab != KatoriTab.THALI
+    val canNavigateBack = showBarcodeScanner || ui.searchExpanded || ui.showAppearanceSheet || ui.subRoute != SubRoute.NONE || ui.activeTab != NivaTab.THALI
     BackHandler(enabled = canNavigateBack) {
         focusManager.clearFocus()
         if (showBarcodeScanner) {
@@ -181,13 +181,13 @@ fun KatoriAppRoot(
         }
     }
 
-    KatoriTheme(mode = ui.themeMode, accent = ui.spiceAccent) {
-        val p = LocalKatoriPalette.current
+    NivaTheme(mode = ui.themeMode, accent = ui.spiceAccent) {
+        val p = LocalNivaPalette.current
         DotGridBackground {
             if (ui.isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        KatoriEmblem()
+                        NivaEmblem()
                         CircularProgressIndicator(color = p.acc, strokeWidth = 2.5.dp, modifier = Modifier.size(26.dp))
                     }
                 }
@@ -195,17 +195,17 @@ fun KatoriAppRoot(
                 Box(modifier = Modifier.fillMaxSize()) {
                     val bgScale: Float by animateFloatAsState(
                         targetValue = if (ui.subRoute != SubRoute.NONE) 0.96f else 1f,
-                        animationSpec = tween(320, easing = KatoriEasing),
+                        animationSpec = tween(320, easing = NivaEasing),
                         label = "rootParallaxScale"
                     )
                     val bgAlpha: Float by animateFloatAsState(
                         targetValue = if (ui.subRoute != SubRoute.NONE) 0.52f else 1f,
-                        animationSpec = tween(300, easing = KatoriEasing),
+                        animationSpec = tween(300, easing = NivaEasing),
                         label = "rootParallaxAlpha"
                     )
                     val bgShiftX: Float by animateFloatAsState(
                         targetValue = if (ui.subRoute != SubRoute.NONE) -42f else 0f,
-                        animationSpec = tween(320, easing = KatoriEasing),
+                        animationSpec = tween(320, easing = NivaEasing),
                         label = "rootParallaxShift"
                     )
                     // LAYER 0: Root Tabs with Scoped Per-Tab Headers (zero clutter!)
@@ -223,18 +223,18 @@ fun KatoriAppRoot(
                         // All 3 tabs stay composed full-screen (each owns its own header -> ZERO vertical layout jump!)
                         // Active tab glides in on GPU graphicsLayer (alpha + subtle scale) above the previous tab (ZERO flash!)
                         val bp = PaddingValues(bottom = 0.dp)
-                        val logActive = ui.activeTab == KatoriTab.THALI
-                        val exploreActive = ui.activeTab == KatoriTab.EXPLORE
-                        val moreActive = ui.activeTab == KatoriTab.MORE
+                        val logActive = ui.activeTab == NivaTab.THALI
+                        val exploreActive = ui.activeTab == NivaTab.EXPLORE
+                        val moreActive = ui.activeTab == NivaTab.MORE
 
                         val isSubOpen = ui.subRoute != SubRoute.NONE
                         val activeTabIdx = when (ui.activeTab) {
-                            KatoriTab.THALI -> 0
-                            KatoriTab.EXPLORE -> 1
-                            KatoriTab.MORE -> 2
+                            NivaTab.THALI -> 0
+                            NivaTab.EXPLORE -> 1
+                            NivaTab.MORE -> 2
                         }
                         val slidePx = with(LocalDensity.current) { 44.dp.toPx() }
-                        val tabAlphaSpec = if (isSubOpen) snap<Float>() else tween<Float>(240, easing = KatoriEasing)
+                        val tabAlphaSpec = if (isSubOpen) snap<Float>() else tween<Float>(240, easing = NivaEasing)
                         val tabSpringSpec = if (isSubOpen) snap<Float>() else spring<Float>(dampingRatio = 0.86f, stiffness = 360f)
 
                         val logAlpha by animateFloatAsState(if (logActive) 1f else 0f, tabAlphaSpec, label = "tabAlphaLog")
@@ -360,8 +360,8 @@ fun KatoriAppRoot(
                     // LAYER 1: Full-Screen Sub-Routes sliding smoothly in & back over Layer 0 (consumes all touches!)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = ui.subRoute != SubRoute.NONE,
-                        enter = slideInHorizontally(spring(dampingRatio = 0.88f, stiffness = 360f)) { it } + fadeIn(tween(200, easing = KatoriEasing)),
-                        exit = slideOutHorizontally(tween(250, easing = KatoriEasing)) { it } + fadeOut(tween(180, easing = KatoriEasing)),
+                        enter = slideInHorizontally(spring(dampingRatio = 0.88f, stiffness = 360f)) { it } + fadeIn(tween(200, easing = NivaEasing)),
+                        exit = slideOutHorizontally(tween(250, easing = NivaEasing)) { it } + fadeOut(tween(180, easing = NivaEasing)),
                         modifier = Modifier.fillMaxSize().zIndex(15f)
                     ) {
                         Box(
@@ -390,7 +390,7 @@ fun KatoriAppRoot(
                     val searchOverlayVisible = ui.searchExpanded && (ui.subRoute == SubRoute.NONE || ui.recipePickerMode)
                     androidx.compose.animation.AnimatedVisibility(
                         visible = searchOverlayVisible,
-                        enter = fadeIn(tween(220, easing = KatoriEasing)),
+                        enter = fadeIn(tween(220, easing = NivaEasing)),
                         exit = fadeOut(tween(250, easing = FastOutSlowInEasing)),
                         modifier = Modifier.fillMaxSize().zIndex(20f)
                     ) {
@@ -410,7 +410,7 @@ fun KatoriAppRoot(
 
                     androidx.compose.animation.AnimatedVisibility(
                         visible = searchOverlayVisible,
-                        enter = fadeIn(tween(210, easing = KatoriEasing)) +
+                        enter = fadeIn(tween(210, easing = NivaEasing)) +
                             slideInVertically(spring(dampingRatio = 0.84f, stiffness = 420f)) { -36 } +
                             scaleIn(initialScale = 0.96f, animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f)),
                         exit = fadeOut(tween(220, easing = FastOutSlowInEasing)) +
@@ -458,7 +458,7 @@ fun KatoriAppRoot(
                                 Spacer(Modifier.width(10.dp))
                                 Text(
                                     text = data.visuals.message,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 14.sp,
                                     color = if (p.isDark) Color(0xFFF5F2EB) else p.ink,
@@ -470,7 +470,7 @@ fun KatoriAppRoot(
                                     Spacer(Modifier.width(12.dp))
                                     Text(
                                         text = label,
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
                                         color = p.acc,
@@ -490,7 +490,7 @@ fun KatoriAppRoot(
                     enter = fadeIn(tween(180)),
                     exit = fadeOut(tween(150))
                 ) {
-                    KatoriBarcodeScannerOverlay(
+                    NivaBarcodeScannerOverlay(
                         onClose = { showBarcodeScanner = false },
                         onBarcodeScanned = { code ->
                             showBarcodeScanner = false
@@ -516,8 +516,8 @@ fun KatoriAppRoot(
 
 /** Log Tab Header: Clean, minimal right-aligned < Today > date switcher (no search bar clutter). */
 @Composable
-private fun LogDateHeaderBar(ui: KatoriUiState, vm: KatoriViewModel) {
-    val p = LocalKatoriPalette.current
+private fun LogDateHeaderBar(ui: NivaUiState, vm: NivaViewModel) {
+    val p = LocalNivaPalette.current
     val focusManager = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
 
@@ -531,7 +531,7 @@ private fun LogDateHeaderBar(ui: KatoriUiState, vm: KatoriViewModel) {
     ) {
         Text(
             text = "DAILY INTAKE",
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontWeight = FontWeight.Bold,
             fontSize = 12.5.sp,
             letterSpacing = 1.4.sp,
@@ -561,7 +561,7 @@ private fun LogDateHeaderBar(ui: KatoriUiState, vm: KatoriViewModel) {
             }
             Text(
                 text = ui.selectedDateLabel,
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.5.sp,
                 color = if (ui.selectedDateLabel == "Today") p.ink else p.acc,
@@ -594,8 +594,8 @@ private fun LogDateHeaderBar(ui: KatoriUiState, vm: KatoriViewModel) {
 
 /** Explore Tab Header: Clean full-width Search trigger bar (no < Today > clutter). */
 @Composable
-private fun ExploreSearchTriggerBar(ui: KatoriUiState, vm: KatoriViewModel, onScanBarcode: () -> Unit) {
-    val p = LocalKatoriPalette.current
+private fun ExploreSearchTriggerBar(ui: NivaUiState, vm: NivaViewModel, onScanBarcode: () -> Unit) {
+    val p = LocalNivaPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -618,7 +618,7 @@ private fun ExploreSearchTriggerBar(ui: KatoriUiState, vm: KatoriViewModel, onSc
             Spacer(Modifier.width(10.dp))
             Text(
                 text = if (ui.searchQuery.isNotEmpty()) ui.searchQuery else "Search foods or recipes…",
-                fontFamily = KatoriFonts.Manrope,
+                fontFamily = NivaFonts.Manrope,
                 fontWeight = if (ui.searchQuery.isNotEmpty()) FontWeight.Medium else FontWeight.Normal,
                 fontSize = 14.sp,
                 color = if (ui.searchQuery.isNotEmpty()) p.ink else p.inkSub,
@@ -645,8 +645,8 @@ private fun ExploreSearchTriggerBar(ui: KatoriUiState, vm: KatoriViewModel, onSc
 
 /** Active Spotlight Search Input Bar shown inside the smooth search overlay. */
 @Composable
-private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onScanBarcode: () -> Unit) {
-    val p = LocalKatoriPalette.current
+private fun ActiveSearchOverlayBar(ui: NivaUiState, vm: NivaViewModel, onScanBarcode: () -> Unit) {
+    val p = LocalNivaPalette.current
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
     var showDietMenu by remember { mutableStateOf(false) }
@@ -678,7 +678,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
                 if (ui.searchQuery.isEmpty()) {
                     Text(
                         text = if (ui.recipePickerMode) "Search or scan ingredient…" else "Search foods or recipes…",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontSize = 14.sp,
                         color = p.inkDim,
                         maxLines = 1,
@@ -693,7 +693,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(); vm.retryOnlineSearch() }),
                     cursorBrush = SolidColor(p.acc),
                     textStyle = TextStyle(
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Medium,
                         fontSize = 14.sp,
                         color = p.ink
@@ -745,7 +745,7 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
                                 text = {
                                     Text(
                                         text = label,
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 14.sp,
                                         color = if (selected) p.acc else p.ink
@@ -766,8 +766,8 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
 
             androidx.compose.animation.AnimatedVisibility(
                 visible = ui.searchQuery.isNotEmpty(),
-                enter = fadeIn(tween(180, easing = KatoriEasing)) + expandHorizontally(tween(200, easing = KatoriEasing)) + scaleIn(initialScale = 0.72f, animationSpec = tween(200, easing = KatoriEasing)),
-                exit = fadeOut(tween(130)) + shrinkHorizontally(tween(180, easing = KatoriEasing)) + scaleOut(targetScale = 0.72f, animationSpec = tween(150))
+                enter = fadeIn(tween(180, easing = NivaEasing)) + expandHorizontally(tween(200, easing = NivaEasing)) + scaleIn(initialScale = 0.72f, animationSpec = tween(200, easing = NivaEasing)),
+                exit = fadeOut(tween(130)) + shrinkHorizontally(tween(180, easing = NivaEasing)) + scaleOut(targetScale = 0.72f, animationSpec = tween(150))
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(4.dp))
@@ -791,8 +791,8 @@ private fun ActiveSearchOverlayBar(ui: KatoriUiState, vm: KatoriViewModel, onSca
  * rows scroll cleanly flush into the rounded edges!
  */
 @Composable
-private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
-    val p = LocalKatoriPalette.current
+private fun FloatingSearchDropdown(ui: NivaUiState, vm: NivaViewModel) {
+    val p = LocalNivaPalette.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
 
@@ -832,14 +832,14 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                 "custom" to "Custom"
             ).forEach { (src, label) ->
                 val active = ui.searchSource == src
-                KatoriChip(
+                NivaChip(
                     active = active,
                     onClick = { vm.setSearchSource(src) },
                     modifier = Modifier.height(30.dp)
                 ) {
                     Text(
                         text = label,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp,
                         color = if (active) p.accInk else p.inkSub,
@@ -858,7 +858,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                     } else {
                         "Type 2+ letters to search Amul, MuscleBlaze, Pintola, Quaker…"
                     },
-                    fontFamily = KatoriFonts.Manrope,
+                    fontFamily = NivaFonts.Manrope,
                     fontSize = 13.5.sp,
                     color = p.inkSub,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
@@ -874,7 +874,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = if (ui.searchSource == "supplements") "Searching NIH Supplements…" else "Searching Packaged Foods…",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontSize = 13.5.sp,
                         color = p.inkSub
                     )
@@ -888,13 +888,13 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                 ) {
                     Text(
                         text = ui.onlineError,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontSize = 13.5.sp,
                         color = p.danger,
                         modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
-                    KatoriChip(active = true, onClick = { vm.retryOnlineSearch() }, modifier = Modifier.height(30.dp)) {
-                        Text("Retry", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk, modifier = Modifier.padding(horizontal = 11.dp))
+                    NivaChip(active = true, onClick = { vm.retryOnlineSearch() }, modifier = Modifier.height(30.dp)) {
+                        Text("Retry", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk, modifier = Modifier.padding(horizontal = 11.dp))
                     }
                 }
             }
@@ -902,7 +902,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                 if (ui.dsldResults.isEmpty()) {
                     Text(
                         text = "No matching supplements found.",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontSize = 14.sp,
                         color = p.inkDim,
                         modifier = Modifier.padding(20.dp)
@@ -918,7 +918,6 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
                                         .clickable(enabled = !isBusy) {
                                             focusManager.clearFocus()
                                             vm.openDsldInExplore(hit)
@@ -930,7 +929,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                         Text(
                                             text = hit.name,
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             lineHeight = 18.sp,
@@ -944,7 +943,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             FoodMetaText(items = listOf(hit.brand, hit.form))
                                         }
                                     }
-                                    KatoriChip(
+                                    NivaChip(
                                         active = true,
                                         onClick = {
                                             if (!isBusy) {
@@ -963,7 +962,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             ) {
                                                 Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(13.dp))
                                                 Spacer(Modifier.width(2.dp))
-                                                Text("1 tab", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk)
+                                                Text("1 tab", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk)
                                             }
                                         }
                                     }
@@ -990,12 +989,12 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                     ) {
                         CircularProgressIndicator(color = p.acc, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text("Searching online databases…", fontFamily = KatoriFonts.Manrope, fontSize = 13.5.sp, color = p.inkSub)
+                        Text("Searching online databases…", fontFamily = NivaFonts.Manrope, fontSize = 13.5.sp, color = p.inkSub)
                     }
                 } else if (!hasAnything) {
                     Text(
                         text = "No matching foods found.",
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontSize = 14.sp,
                         color = p.inkDim,
                         modifier = Modifier.padding(20.dp)
@@ -1029,7 +1028,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                                         Text(
                                             text = food.name,
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             lineHeight = 18.sp,
@@ -1043,7 +1042,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             FoodMetaText(items = listOf("$kcal kcal", "${prot}g P"))
                                         }
                                     }
-                                    KatoriChip(
+                                    NivaChip(
                                         active = true,
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1063,7 +1062,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             Spacer(Modifier.width(2.dp))
                                             Text(
                                                 text = IfctMath.formatQuantity(food, servG),
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.5.sp,
                                                 color = p.accInk
@@ -1084,7 +1083,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                             item(key = "all_live_off_hdr") {
                                 Text(
                                     text = "PACKAGED  OPEN FOOD FACTS",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.5.sp,
                                     letterSpacing = 1.0.sp,
@@ -1100,7 +1099,6 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
                                             .clickable {
                                                 focusManager.clearFocus()
                                                 if (ui.recipePickerMode) {
@@ -1113,14 +1111,14 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                            Text(food.name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(food.name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                             Spacer(Modifier.height(3.dp))
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 DatabaseSourceBadge("Packaged")
                                                 FoodMetaText(items = listOf("$kcal kcal", "${prot}g P"))
                                             }
                                         }
-                                        KatoriChip(
+                                        NivaChip(
                                             active = true,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1134,7 +1132,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             Row(modifier = Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(13.dp))
                                                 Spacer(Modifier.width(2.dp))
-                                                Text("${servG}g", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk)
+                                                Text("${servG}g", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk)
                                             }
                                         }
                                     }
@@ -1148,7 +1146,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                             item(key = "all_live_dsld_hdr") {
                                 Text(
                                     text = "SUPPLEMENTS  NIH DSLD",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.5.sp,
                                     letterSpacing = 1.0.sp,
@@ -1162,7 +1160,6 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
                                             .clickable(enabled = !isBusy) {
                                                 focusManager.clearFocus()
                                                 vm.openDsldInExplore(hit)
@@ -1172,14 +1169,14 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                            Text(hit.name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            Text(hit.name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                             Spacer(Modifier.height(3.dp))
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 DatabaseSourceBadge("NIH DSLD")
                                                 FoodMetaText(items = listOf(hit.brand, hit.form))
                                             }
                                         }
-                                        KatoriChip(
+                                        NivaChip(
                                             active = true,
                                             onClick = {
                                                 if (!isBusy) {
@@ -1195,7 +1192,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                                 Row(modifier = Modifier.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                                     Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(13.dp))
                                                     Spacer(Modifier.width(2.dp))
-                                                    Text("1 tab", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk)
+                                                    Text("1 tab", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.accInk)
                                                 }
                                             }
                                         }
@@ -1215,7 +1212,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     CircularProgressIndicator(color = p.acc, strokeWidth = 1.75.dp, modifier = Modifier.size(13.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Checking packaged & supplements…", fontFamily = KatoriFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim)
+                                    Text("Checking packaged & supplements…", fontFamily = NivaFonts.Manrope, fontSize = 12.5.sp, color = p.inkDim)
                                 }
                             }
                         }
@@ -1233,14 +1230,14 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
  */
 @Composable
 private fun RefinedNavDock(
-    activeTab: KatoriTab,
-    onSelect: (KatoriTab) -> Unit
+    activeTab: NivaTab,
+    onSelect: (NivaTab) -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val selectedIdx = when (activeTab) {
-        KatoriTab.THALI -> 0
-        KatoriTab.EXPLORE -> 1
-        KatoriTab.MORE -> 2
+        NivaTab.THALI -> 0
+        NivaTab.EXPLORE -> 1
+        NivaTab.MORE -> 2
     }
 
     BoxWithConstraints(
@@ -1261,10 +1258,10 @@ private fun RefinedNavDock(
             label = "navBarOffset"
         )
 
-        val tabs: List<Triple<KatoriTab, ImageVector, String>> = listOf(
-            Triple(KatoriTab.THALI, Icons.Rounded.Restaurant, "Log"),
-            Triple(KatoriTab.EXPLORE, Icons.Rounded.RiceBowl, "Foods"),
-            Triple(KatoriTab.MORE, Icons.Rounded.MoreHoriz, "More")
+        val tabs: List<Triple<NivaTab, ImageVector, String>> = listOf(
+            Triple(NivaTab.THALI, Icons.Rounded.Restaurant, "Log"),
+            Triple(NivaTab.EXPLORE, Icons.Rounded.RiceBowl, "Foods"),
+            Triple(NivaTab.MORE, Icons.Rounded.MoreHoriz, "More")
         )
 
         Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -1301,7 +1298,7 @@ private fun RefinedNavDock(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = label,
-                        fontFamily = KatoriFonts.Manrope,
+                        fontFamily = NivaFonts.Manrope,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                         fontSize = 13.5.sp,
                         color = tint,
@@ -1333,7 +1330,7 @@ private fun AppearanceDialog(
     onAccentChange: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     var isDismissing by remember { mutableStateOf(false) }
@@ -1384,14 +1381,14 @@ private fun AppearanceDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Appearance", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
+                Text("Appearance", fontFamily = NivaFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
                 TextButton(onClick = { closeSheet() }) {
-                    Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                    Text("Done", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("SURFACE", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                Text("SURFACE", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
                 CustomSegmentedTrack(
                     options = modes.map { it.second to null },
                     selectedIndex = modeIdx,
@@ -1400,7 +1397,7 @@ private fun AppearanceDialog(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("ACCENT", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                Text("ACCENT", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, letterSpacing = 0.8.sp, color = p.inkDim)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         Triple("saffron", "Brass", Color(0xFFECA83A)),
@@ -1435,7 +1432,7 @@ private fun AppearanceDialog(
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = label,
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 12.sp,
                                 color = if (active) p.ink else p.inkDim
@@ -1450,7 +1447,7 @@ private fun AppearanceDialog(
 
 @Composable
 fun DatabaseSourceBadge(label: String) {
-    val p = LocalKatoriPalette.current
+    val p = LocalNivaPalette.current
     val bg = when (label) {
         "IFCT" -> p.acc.copy(alpha = 0.14f)
         "INDB" -> p.good.copy(alpha = 0.14f)
@@ -1473,7 +1470,7 @@ fun DatabaseSourceBadge(label: String) {
     ) {
         Text(
             text = label,
-            fontFamily = KatoriFonts.Manrope,
+            fontFamily = NivaFonts.Manrope,
             fontWeight = FontWeight.Bold,
             fontSize = 10.5.sp,
             letterSpacing = 0.2.sp,

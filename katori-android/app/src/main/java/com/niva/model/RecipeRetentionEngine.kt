@@ -1,4 +1,4 @@
-package com.katori.ifct.model
+package com.niva.model
 
 import androidx.compose.runtime.Immutable
 import java.util.Locale

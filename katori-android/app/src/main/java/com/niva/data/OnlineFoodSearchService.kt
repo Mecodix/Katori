@@ -1,6 +1,6 @@
-package com.katori.ifct.data
+package com.niva.data
 
-import com.katori.ifct.model.FoodItem
+import com.niva.model.FoodItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -25,7 +25,7 @@ data class DsldHit(
  */
 object OnlineFoodSearchService {
 
-    private const val UA = "KatoriAndroid/3.5 (Open-Source Nutrition Tracker; India)"
+    private const val UA = "NivaAndroid/1.0 (Open-Source Nutrition Tracker; India)"
 
     private val offMemCache = HashMap<String, List<FoodItem>>()
     private val dsldSearchCache = HashMap<String, List<DsldHit>>()
@@ -59,7 +59,7 @@ object OnlineFoodSearchService {
         out
     }
 
-    /** Fetches exact supplement label ingredients from NIH DSLD and maps to Katori IFCT nutrient codes. */
+    /** Fetches exact supplement label ingredients from NIH DSLD and maps to Niva IFCT nutrient codes. */
     suspend fun fetchNihDsldLabel(hit: DsldHit): FoodItem = withContext(Dispatchers.IO) {
         dsldLabelCache[hit.id]?.let { return@withContext it }
 

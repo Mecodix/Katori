@@ -1,4 +1,4 @@
-package com.katori.ifct.ui
+package com.niva.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -99,18 +99,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.katori.ifct.model.CookingMethod
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.RecipeRetentionEngine
-import com.katori.ifct.model.IfctConstants
-import com.katori.ifct.model.IfctMath
-import com.katori.ifct.ui.theme.FoodMetaText
-import com.katori.ifct.ui.theme.KatoriBowlArc
-import com.katori.ifct.ui.theme.KatoriChip
-import com.katori.ifct.ui.theme.KatoriEasing
-import com.katori.ifct.ui.theme.KatoriFonts
-import com.katori.ifct.ui.theme.LocalKatoriPalette
-import com.katori.ifct.ui.theme.TopScrollFade
+import com.niva.model.CookingMethod
+import com.niva.model.FoodItem
+import com.niva.model.RecipeRetentionEngine
+import com.niva.model.IfctConstants
+import com.niva.model.IfctMath
+import com.niva.ui.theme.FoodMetaText
+import com.niva.ui.theme.NivaBowlArc
+import com.niva.ui.theme.NivaChip
+import com.niva.ui.theme.NivaEasing
+import com.niva.ui.theme.NivaFonts
+import com.niva.ui.theme.LocalNivaPalette
+import com.niva.ui.theme.TopScrollFade
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -124,8 +124,8 @@ import kotlin.math.roundToInt
 private data class MacroAvgCol(val valText: String, val targetText: String, val name: String, val dot: Color?)
 
 @Composable
-fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
-    val p = LocalKatoriPalette.current
+fun TrendsScreen(ui: NivaUiState, vm: NivaViewModel) {
+    val p = LocalNivaPalette.current
     val haptic = LocalHapticFeedback.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listState = rememberLazyListState()
@@ -173,7 +173,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Text(
                             text = "${summary.daysLogged} of ${summary.windowDays} days logged",
                             style = TextStyle(
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 13.sp,
                                 fontFeatureSettings = "tnum",
@@ -220,7 +220,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 text = "No logged days yet",
-                                fontFamily = KatoriFonts.Signature,
+                                fontFamily = NivaFonts.Signature,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 22.sp,
                                 color = p.ink,
@@ -228,7 +228,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             )
                             Text(
                                 text = "Log your meals to unlock multi-day averages, calorie charts, and shortfall tracking.",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 14.sp,
                                 lineHeight = 19.sp,
                                 color = p.inkDim,
@@ -236,15 +236,15 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 modifier = Modifier.widthIn(max = 260.dp)
                             )
                             Spacer(Modifier.height(6.dp))
-                            KatoriChip(
+                            NivaChip(
                                 active = true,
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    vm.selectTab(KatoriTab.THALI)
+                                    vm.selectTab(NivaTab.THALI)
                                 },
                                 modifier = Modifier.height(38.dp)
                             ) {
-                                Text("Log Today", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.accInk, modifier = Modifier.padding(horizontal = 18.dp))
+                                Text("Log Today", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.accInk, modifier = Modifier.padding(horizontal = 18.dp))
                             }
                         }
                     }
@@ -268,7 +268,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Text(
                                             text = String.format(Locale.US, "%,d", animAvgKcal),
                                             style = TextStyle(
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 42.sp,
                                                 lineHeight = 44.sp,
@@ -280,7 +280,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Spacer(Modifier.width(6.dp))
                                         Text(
                                             text = "kcal",
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.5.sp,
                                             color = p.acc,
@@ -290,7 +290,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = "avg of ${String.format(Locale.US, "%,d", targets.kcalTarget)} kcal target",
                                         style = TextStyle(
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontSize = 12.5.sp,
                                             fontFeatureSettings = "tnum",
                                             color = p.inkSub
@@ -300,11 +300,11 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 2.dp)) {
                                     Text(
                                         text = "${summary.avgMicrosMet}/${IfctConstants.CORE_MICROS.size} micros",
-                                        style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, fontFeatureSettings = "tnum", color = if (summary.avgMicrosMet >= 14) p.good else p.acc)
+                                        style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, fontFeatureSettings = "tnum", color = if (summary.avgMicrosMet >= 14) p.good else p.acc)
                                     )
                                     Text(
                                         text = "met per day",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 12.sp,
                                         color = p.inkDim
                                     )
@@ -342,17 +342,17 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(
                                                 text = col.valText,
-                                                style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFeatureSettings = "tnum", color = p.ink)
+                                                style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, fontFeatureSettings = "tnum", color = p.ink)
                                             )
                                             Text(
                                                 text = col.targetText,
-                                                style = TextStyle(fontFamily = KatoriFonts.Manrope, fontSize = 11.5.sp, fontFeatureSettings = "tnum", color = p.inkDim)
+                                                style = TextStyle(fontFamily = NivaFonts.Manrope, fontSize = 11.5.sp, fontFeatureSettings = "tnum", color = p.inkDim)
                                             )
                                         }
                                         Spacer(Modifier.height(3.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             if (col.dot != null) Box(Modifier.size(6.dp).clip(CircleShape).background(col.dot))
-                                            Text(col.name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = p.inkSub)
+                                            Text(col.name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp, color = p.inkSub)
                                         }
                                     }
                                 }
@@ -377,7 +377,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             else -> p.acc
                         }
                         val metricUnit = if (chartMetric == "kcal") "kcal" else "g"
-                        fun pointVal(pt: com.katori.ifct.ui.DailyTrendPoint): Double = when (chartMetric) {
+                        fun pointVal(pt: com.niva.ui.DailyTrendPoint): Double = when (chartMetric) {
                             "protein" -> pt.proteinG
                             "fiber" -> pt.fiberG
                             else -> pt.kcal.toDouble()
@@ -403,7 +403,6 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                     color = if (active) p.ink.copy(alpha = 0.14f) else p.hairline,
                                                     shape = RoundedCornerShape(50)
                                                 )
-                                                .clip(RoundedCornerShape(14.dp))
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     chartMetric = key
@@ -412,7 +411,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         ) {
                                             Text(
                                                 text = label,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                                 fontSize = 12.sp,
                                                 color = if (active) p.ink else p.inkDim
@@ -429,7 +428,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Text(
                                         text = "${activePt.shortLabel}  $activeStr",
                                         style = TextStyle(
-                                            fontFamily = KatoriFonts.Manrope,
+                                            fontFamily = NivaFonts.Manrope,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 12.5.sp,
                                             fontFeatureSettings = "tnum",
@@ -454,7 +453,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Text(
                                     text = targetLineText,
                                     style = TextStyle(
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 11.sp,
                                         fontFeatureSettings = "tnum",
@@ -538,7 +537,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                             Text(
                                                 text = pt.shortLabel,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = if (idx == selectedIdx) FontWeight.Bold else FontWeight.Medium,
                                                 fontSize = 12.sp,
                                                 color = if (idx == selectedIdx) metricAccent else p.inkDim
@@ -552,9 +551,9 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(pts.first().shortLabel, fontFamily = KatoriFonts.Manrope, fontSize = 11.5.sp, color = p.inkDim)
-                                    Text(pts[pts.size / 2].shortLabel, fontFamily = KatoriFonts.Manrope, fontSize = 11.5.sp, color = p.inkDim)
-                                    Text(pts.last().shortLabel, fontFamily = KatoriFonts.Manrope, fontSize = 11.5.sp, color = p.inkDim)
+                                    Text(pts.first().shortLabel, fontFamily = NivaFonts.Manrope, fontSize = 11.5.sp, color = p.inkDim)
+                                    Text(pts[pts.size / 2].shortLabel, fontFamily = NivaFonts.Manrope, fontSize = 11.5.sp, color = p.inkDim)
+                                    Text(pts.last().shortLabel, fontFamily = NivaFonts.Manrope, fontSize = 11.5.sp, color = p.inkDim)
                                 }
                             }
                         }
@@ -572,7 +571,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     Text(
                                         text = "ON TRACK (85%+)",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
                                         letterSpacing = 0.9.sp,
@@ -580,7 +579,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     )
                                     Text(
                                         text = "${summary.consistentWins.size} nutrients",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 12.sp,
                                         color = p.inkDim
                                     )
@@ -606,8 +605,8 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                Text(name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.ink)
-                                                Text("$pct%", style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, fontFeatureSettings = "tnum", color = p.good))
+                                                Text(name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.ink)
+                                                Text("$pct%", style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, fontFeatureSettings = "tnum", color = p.good))
                                             }
                                         }
                                         Spacer(Modifier.width(18.dp))
@@ -635,7 +634,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         ) {
                             Text(
                                 text = if (summary.daysLogged >= 3) "CHRONIC SHORTFALLS" else "LOW MICRONUTRIENTS",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 letterSpacing = 0.9.sp,
@@ -643,7 +642,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             )
                             Text(
                                 text = "Tap for top foods",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 12.sp,
                                 color = p.inkDim
                             )
@@ -652,7 +651,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         if (summary.chronicShortfalls.isEmpty()) {
                             Text(
                                 text = "All core micronutrients are averaging 85%+ of your daily targets.",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 14.sp,
                                 color = p.good,
                                 modifier = Modifier.padding(vertical = 10.dp)
@@ -667,7 +666,6 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     vm.openLeaderboardForNutrient(code)
@@ -679,11 +677,11 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
+                                Text(name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = p.ink)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         text = "$avgPct% avg",
-                                        style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, fontFeatureSettings = "tnum", color = if (avgPct < 50) p.warn else p.inkSub)
+                                        style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, fontFeatureSettings = "tnum", color = if (avgPct < 50) p.warn else p.inkSub)
                                     )
                                     Icon(Icons.Rounded.ChevronRight, null, tint = p.inkDim, modifier = Modifier.size(16.dp))
                                 }
@@ -721,7 +719,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     Text(
                                         text = if (showAllShortfalls) "Show fewer" else "Show all ${summary.chronicShortfalls.size}",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.5.sp,
                                         color = p.inkSub
@@ -743,8 +741,8 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
  * - Saved as first-class FoodItems (`REC_...`) usable in Search, Explore, Log, and Trends!
  */
 @Composable
-fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
-    val p = LocalKatoriPalette.current
+fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
+    val p = LocalNivaPalette.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -875,11 +873,11 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             targetState = showEditor,
             transitionSpec = {
                 if (targetState) {
-                    (slideInHorizontally(tween(300, easing = KatoriEasing)) { it / 3 } + fadeIn(tween(220, easing = KatoriEasing))) togetherWith
-                        (slideOutHorizontally(tween(240, easing = KatoriEasing)) { -it / 5 } + fadeOut(tween(180)))
+                    (slideInHorizontally(tween(300, easing = NivaEasing)) { it / 3 } + fadeIn(tween(220, easing = NivaEasing))) togetherWith
+                        (slideOutHorizontally(tween(240, easing = NivaEasing)) { -it / 5 } + fadeOut(tween(180)))
                 } else {
-                    (slideInHorizontally(tween(280, easing = KatoriEasing)) { -it / 5 } + fadeIn(tween(220, easing = KatoriEasing))) togetherWith
-                        (slideOutHorizontally(tween(260, easing = KatoriEasing)) { it / 3 } + fadeOut(tween(180)))
+                    (slideInHorizontally(tween(280, easing = NivaEasing)) { -it / 5 } + fadeIn(tween(220, easing = NivaEasing))) togetherWith
+                        (slideOutHorizontally(tween(260, easing = NivaEasing)) { it / 3 } + fadeOut(tween(180)))
                 }
             },
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -900,10 +898,10 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("No custom recipes yet", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = p.ink)
+                                Text("No custom recipes yet", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = p.ink)
                                 Text(
                                     text = "Combine multiple ingredients into reusable dishes with USDA cooking retention and yield math.",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontSize = 14.sp,
                                     lineHeight = 19.sp,
                                     color = p.inkDim,
@@ -911,7 +909,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     modifier = Modifier.widthIn(max = 260.dp)
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                KatoriChip(
+                                NivaChip(
                                     active = true,
                                     onClick = {
                                         resetEditor()
@@ -922,7 +920,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Row(modifier = Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Create Recipe", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = p.accInk)
+                                        Text("Create Recipe", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = p.accInk)
                                     }
                                 }
                             }
@@ -943,12 +941,12 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                        Text(item.name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(item.name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Spacer(Modifier.height(3.dp))
                                         FoodMetaText(items = listOf("$kc kcal", "${pr}g P", "${serv}g / serving"))
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        KatoriChip(
+                                        NivaChip(
                                             backgroundColor = p.tonal1,
                                             onClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -956,7 +954,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             },
                                             modifier = Modifier.height(30.dp)
                                         ) {
-                                            Text("+ Log", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc, modifier = Modifier.padding(horizontal = 10.dp))
+                                            Text("+ Log", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = p.acc, modifier = Modifier.padding(horizontal = 10.dp))
                                         }
                                         Box(
                                             modifier = Modifier.size(30.dp).clip(CircleShape).clickable { openRecipeForEdit(item) },
@@ -1036,7 +1034,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             Text(
                                                 text = String.format(Locale.US, "%,d", animKcal.roundToInt()),
                                                 style = TextStyle(
-                                                    fontFamily = KatoriFonts.Manrope,
+                                                    fontFamily = NivaFonts.Manrope,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 42.sp,
                                                     lineHeight = 44.sp,
@@ -1048,7 +1046,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                             Spacer(Modifier.width(6.dp))
                                             Text(
                                                 text = "kcal / serving",
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 13.5.sp,
                                                 color = p.acc,
@@ -1063,14 +1061,14 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Text(
                                             text = yieldSummary,
                                             style = TextStyle(
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontSize = 12.5.sp,
                                                 fontFeatureSettings = "tnum",
                                                 color = p.inkSub
                                             )
                                         )
                                     }
-                                    KatoriBowlArc(pPct, cPct, fPct, macroCal > 0.0, modifier = Modifier.padding(bottom = 4.dp))
+                                    NivaBowlArc(pPct, cPct, fPct, macroCal > 0.0, modifier = Modifier.padding(bottom = 4.dp))
                                 }
 
                                 Spacer(Modifier.height(14.dp))
@@ -1108,7 +1106,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 if (recipeName.isEmpty()) {
                                     Text(
                                         text = "Recipe name (e.g., Palak Dal, Morning Shake)",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontSize = 14.sp,
                                         color = p.inkDim.copy(alpha = 0.75f),
                                         maxLines = 1,
@@ -1120,7 +1118,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     onValueChange = { recipeName = it },
                                     singleLine = true,
                                     cursorBrush = SolidColor(p.acc),
-                                    textStyle = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.ink),
+                                    textStyle = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.ink),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -1133,11 +1131,11 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("INGREDIENTS", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                                Text("INGREDIENTS", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp, color = p.inkDim)
                                 if (ingredients.isNotEmpty()) {
                                     Text(
                                         text = "${ingredients.size} added, ${rawTotalGrams}g raw",
-                                        style = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum", color = p.inkDim)
+                                        style = TextStyle(fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Medium, fontSize = 12.sp, fontFeatureSettings = "tnum", color = p.inkDim)
                                     )
                                 }
                             }
@@ -1165,7 +1163,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Icon(Icons.Rounded.Add, null, tint = p.acc, modifier = Modifier.size(19.dp))
                                     Text(
                                         text = "Add Ingredient",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
                                         color = p.ink
@@ -1173,7 +1171,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 }
                                 Text(
                                     text = "Search or scan",
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 12.5.sp,
                                     color = p.inkDim
@@ -1188,7 +1186,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         item(key = "rec_no_ing") {
                             Text(
                                 text = "Add raw or cooked ingredients above — nutrients and cooked yield update live.",
-                                fontFamily = KatoriFonts.Manrope,
+                                fontFamily = NivaFonts.Manrope,
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
                                 color = p.inkDim,
@@ -1205,7 +1203,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                    Text(food.name, fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(food.name, fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Spacer(Modifier.height(2.dp))
                                     val metaItems = if (isRawItem) listOf("$kc kcal", "${pr}g P", "Raw %TR") else listOf("$kc kcal", "${pr}g P")
                                     FoodMetaText(items = metaItems)
@@ -1248,7 +1246,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     Text(
                                         text = "Servings",
-                                        fontFamily = KatoriFonts.Manrope,
+                                        fontFamily = NivaFonts.Manrope,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.sp,
                                         color = p.inkSub
@@ -1274,7 +1272,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Text(
                                             text = "$servings",
                                             style = TextStyle(
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 15.sp,
                                                 fontFeatureSettings = "tnum",
@@ -1309,7 +1307,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Spacer(Modifier.height(16.dp))
 
                             // Cooking Method Pill Strip with right-edge fade + 1-line real retention fact
-                            Text("COOKING METHOD", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp, color = p.inkDim)
+                            Text("COOKING METHOD", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp, color = p.inkDim)
                             Spacer(Modifier.height(8.dp))
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -1320,7 +1318,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 ) {
                                     CookingMethod.values().forEach { m ->
                                         val active = cookingMethod == m
-                                        KatoriChip(
+                                        NivaChip(
                                             active = active,
                                             backgroundColor = if (active) (if (p.isDark) Color(0xFF2A2724) else p.tonal2) else p.tonal1,
                                             onClick = {
@@ -1331,7 +1329,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         ) {
                                             Text(
                                                 text = m.label,
-                                                fontFamily = KatoriFonts.Manrope,
+                                                fontFamily = NivaFonts.Manrope,
                                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                                 fontSize = 13.5.sp,
                                                 color = if (active) p.acc else p.inkSub,
@@ -1360,12 +1358,12 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             }
                             AnimatedContent(
                                 targetState = crispRetentionNote,
-                                transitionSpec = { fadeIn(tween(180, easing = KatoriEasing)) togetherWith fadeOut(tween(120)) },
+                                transitionSpec = { fadeIn(tween(180, easing = NivaEasing)) togetherWith fadeOut(tween(120)) },
                                 label = "cookHintAnim"
                             ) { note ->
                                 Text(
                                     text = note,
-                                    fontFamily = KatoriFonts.Manrope,
+                                    fontFamily = NivaFonts.Manrope,
                                     fontSize = 12.5.sp,
                                     lineHeight = 17.sp,
                                     color = p.inkSub
@@ -1426,7 +1424,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     ) {
                         Text(
                             text = if (editingRecipeCode != null) (if (canSave) "Save Changes (${ingredients.size})" else "Save Changes") else (if (canSave) "Save & Log Recipe (${ingredients.size})" else "Save & Log Recipe"),
-                            fontFamily = KatoriFonts.Manrope,
+                            fontFamily = NivaFonts.Manrope,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = ctaInk

@@ -1,14 +1,14 @@
-package com.katori.ifct.data
+package com.niva.data
 
 import android.content.Context
-import com.katori.ifct.model.FoodGroup
-import com.katori.ifct.model.FoodItem
-import com.katori.ifct.model.IfctConstants
-import com.katori.ifct.model.IfctDatabase
-import com.katori.ifct.model.NutrientMeta
-import com.katori.ifct.model.NutritionRules
-import com.katori.ifct.model.UserBodyProfile
-import com.katori.ifct.model.ThaliEntry
+import com.niva.model.FoodGroup
+import com.niva.model.FoodItem
+import com.niva.model.IfctConstants
+import com.niva.model.IfctDatabase
+import com.niva.model.NutrientMeta
+import com.niva.model.NutritionRules
+import com.niva.model.UserBodyProfile
+import com.niva.model.ThaliEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -22,10 +22,10 @@ import java.util.zip.GZIPInputStream
 class IfctRepository(private val context: Context) {
 
     private val prefs by lazy {
-        context.getSharedPreferences("katori_v2_prefs", Context.MODE_PRIVATE)
+        context.getSharedPreferences("niva_prefs", Context.MODE_PRIVATE)
     }
 
-    private val catalogDb by lazy { KatoriCatalogDb(context) }
+    private val catalogDb by lazy { NivaCatalogDb(context) }
 
     suspend fun loadDatabase(): IfctDatabase = withContext(Dispatchers.IO) {
         catalogDb.loadIfctDatabase()
@@ -150,7 +150,7 @@ class IfctRepository(private val context: Context) {
             requestMethod = "GET"
             connectTimeout = 7000
             readTimeout = 15000
-            setRequestProperty("User-Agent", "KatoriAndroid/3.4")
+            setRequestProperty("User-Agent", "NivaAndroid/1.0")
         }
         return try {
             if (conn.responseCode in 200..299) conn.inputStream.use { it.readBytes() } else null
@@ -382,7 +382,7 @@ class IfctRepository(private val context: Context) {
         prefs.edit().putString("online_cache_v3", arr.toString()).apply()
     }
 
-    fun loadGithubRepo(): String = prefs.getString("github_repo_v3", "Mecodix/Katori") ?: "Mecodix/Katori"
+    fun loadGithubRepo(): String = prefs.getString("github_repo_v3", "Mecodix/Niva") ?: "Mecodix/Niva"
     fun saveGithubRepo(repo: String) = prefs.edit().putString("github_repo_v3", repo.trim()).apply()
 
     fun loadDriveAutoBackupEnabled(): Boolean = prefs.getBoolean("drive_auto_backup_v1", false)
@@ -412,7 +412,7 @@ class IfctRepository(private val context: Context) {
     fun exportFullBackupJson(): String {
         val root = JSONObject()
         root.put("schemaVersion", 1)
-        root.put("format", "katori_full_backup_v1")
+        root.put("format", "niva_backup_v1")
         root.put("exportedAt", System.currentTimeMillis())
         root.put("dailyLogs", try { JSONObject(prefs.getString("thali_by_date_v4", "{}") ?: "{}") } catch (_: Exception) { JSONObject() })
         root.put("customFoods", try { JSONArray(prefs.getString("custom_foods_v2", "[]") ?: "[]") } catch (_: Exception) { JSONArray() })
@@ -427,17 +427,17 @@ class IfctRepository(private val context: Context) {
         return root.toString(2)
     }
 
-    /** Restores a full Katori backup (supports both schemaVersion=1 dailyLogs/userProfile & legacy thaliByDate/bodyProfile). */
+    /** Restores a full Niva backup (supports both schemaVersion=1 dailyLogs/userProfile & legacy thaliByDate/bodyProfile). */
     fun importFullBackupJson(raw: String): Triple<Int, Int, Boolean> {
         return try {
             val obj = JSONObject(raw.trim())
-            if (obj.optString("format") != "katori_full_backup_v1" && !obj.has("dailyLogs") && !obj.has("thaliByDate")) {
+            if (obj.optString("format") != "niva_backup_v1" && !obj.has("dailyLogs")) {
                 return Triple(0, 0, false)
             }
             val editor = prefs.edit()
             var daysCount = 0
             var customCount = 0
-            (obj.optJSONObject("dailyLogs") ?: obj.optJSONObject("thaliByDate"))?.let { daysObj ->
+            obj.optJSONObject("dailyLogs")?.let { daysObj ->
                 daysCount = daysObj.length()
                 editor.putString("thali_by_date_v4", daysObj.toString())
             }
@@ -448,12 +448,16 @@ class IfctRepository(private val context: Context) {
             obj.optJSONArray("cachedOnlineFoods")?.let { onArr ->
                 editor.putString("online_cache_v3", onArr.toString())
             }
-            (obj.optJSONObject("userProfile") ?: obj.optJSONObject("bodyProfile"))?.let { bpObj ->
+            obj.optJSONObject("userProfile")?.let { bpObj ->
                 editor.putString("body_profile_v4", bpObj.toString())
             }
             val pk = obj.optString("profileKey", "")
             if (pk.isNotEmpty() && IfctConstants.ICMR_BY_KEY.containsKey(pk)) {
                 editor.putString("profile_v2", pk)
+            }
+            val rda = obj.optString("rdaStandard", "")
+            if (rda in setOf("icmr", "nih", "efsa")) {
+                editor.putString("rda_standard_v1", rda)
             }
             val tm = obj.optString("themeMode", "")
             if (tm in setOf("dimmed", "oled", "light")) {
