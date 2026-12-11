@@ -1514,7 +1514,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         val restoreMissing = collectHistoryCodes(35, repo.loadThaliForDate(cur.selectedDateIso, isToday = cur.selectedDateIso == LocalDate.now().toString()))
             .filter { it !in fullLookup }
         if (restoreMissing.isNotEmpty()) {
-            fullLookup.putAll(repo.getCatalogFoodsByCodes(restoreMissing))
+            fullLookup.putAll(repo.getCatalogFoodsByCodesSync(restoreMissing))
         }
         val isToday = cur.selectedDateIso == LocalDate.now().toString()
         val restoredThali = repo.loadThaliForDate(cur.selectedDateIso, isToday = isToday).filter { fullLookup.containsKey(it.code) }

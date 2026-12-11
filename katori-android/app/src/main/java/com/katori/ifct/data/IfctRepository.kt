@@ -43,6 +43,9 @@ class IfctRepository(private val context: Context) {
         catalogDb.getFoodsByCodes(codes)
     }
 
+    fun getCatalogFoodsByCodesSync(codes: Collection<String>): Map<String, FoodItem> =
+        catalogDb.getFoodsByCodes(codes)
+
     suspend fun searchCatalog(
         query: String,
         sourceFilter: String,
