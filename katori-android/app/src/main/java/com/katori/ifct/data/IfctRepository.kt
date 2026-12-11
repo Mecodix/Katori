@@ -25,92 +25,60 @@ class IfctRepository(private val context: Context) {
         context.getSharedPreferences("katori_v2_prefs", Context.MODE_PRIVATE)
     }
 
+    private val catalogDb by lazy { KatoriCatalogDb(context) }
+
     suspend fun loadDatabase(): IfctDatabase = withContext(Dispatchers.IO) {
-        val raw = context.assets.open("ifct2017.json").bufferedReader().use { it.readText() }
-        val root = JSONObject(raw)
-
-        val nutrientsArr = root.getJSONArray("nutrients")
-        val nutrients = ArrayList<NutrientMeta>(nutrientsArr.length())
-        for (i in 0 until nutrientsArr.length()) {
-            val o = nutrientsArr.getJSONObject(i)
-            nutrients.add(
-                NutrientMeta(
-                    code = o.getString("c"),
-                    name = o.getString("n"),
-                    tags = o.optString("t", ""),
-                    factor = o.optDouble("f", 1.0),
-                    unit = o.optString("u", "g"),
-                    chapter = o.getString("ch"),
-                    depth = o.optInt("d", 0),
-                    isAggregate = o.optInt("agg", 0) == 1,
-                    rdaMale = if (o.isNull("rm")) null else o.optDouble("rm"),
-                    rdaFemale = if (o.isNull("rf")) null else o.optDouble("rf"),
-                    upperLimit = if (o.isNull("ul")) null else o.optDouble("ul")
-                )
-            )
-        }
-
-        val groupsArr = root.getJSONArray("groups")
-        val groups = ArrayList<FoodGroup>(groupsArr.length())
-        for (i in 0 until groupsArr.length()) {
-            val o = groupsArr.getJSONObject(i)
-            groups.add(FoodGroup(o.getString("c"), o.getString("g"), o.optInt("e", 0), o.optString("t", "")))
-        }
-
-        val foodsArr = root.getJSONArray("foods")
-        val foods = ArrayList<FoodItem>(foodsArr.length())
-        for (i in 0 until foodsArr.length()) {
-            val o = foodsArr.getJSONObject(i)
-            foods.add(
-                FoodItem(
-                    code = o.getString("code"),
-                    name = o.getString("name"),
-                    scientificName = o.optString("scie", ""),
-                    localNames = o.optString("lang", ""),
-                    groupName = o.optString("grup", ""),
-                    regions = o.optInt("regn", 0),
-                    tags = o.optString("tags", ""),
-                    values = jsonObjectToDoubleMap(o.optJSONObject("v")),
-                    errors = jsonObjectToDoubleMap(o.optJSONObject("e"))
-                )
-            )
-        }
-
-        IfctDatabase(
-            nutrients = nutrients,
-            nutrientsByCode = nutrients.associateBy { it.code },
-            groups = groups,
-            foods = foods,
-            foodsByCode = foods.associateBy { it.code },
-            nutrientsByChapter = nutrients.groupBy { it.chapter }
-        )
+        catalogDb.loadIfctDatabase()
     }
 
-    /** Loads 8,200+ USDA Foundation + SR Legacy foods from local GitHub-synced cache or bundled APK asset. */
-    suspend fun loadUsdaFoods(): Pair<String, List<FoodItem>> = withContext(Dispatchers.IO) {
-        val localJson = File(context.filesDir, "usda_foods.json")
-        val localVer = File(context.filesDir, "usda_version.json")
+    suspend fun loadCatalogStats(): CatalogStats = withContext(Dispatchers.IO) {
+        catalogDb.loadStats()
+    }
 
-        val version = try {
-            val vText = if (localVer.exists()) localVer.readText()
-            else context.assets.open("usda_version.json").bufferedReader().use { it.readText() }
-            JSONObject(vText).optString("version", "2026-10-29")
-        } catch (_: Exception) {
-            "2026-10-29"
+    suspend fun getCatalogFoodByCode(code: String): FoodItem? = withContext(Dispatchers.IO) {
+        catalogDb.getFoodByCode(code)
+    }
+
+    suspend fun getCatalogFoodsByCodes(codes: Collection<String>): Map<String, FoodItem> = withContext(Dispatchers.IO) {
+        catalogDb.getFoodsByCodes(codes)
+    }
+
+    suspend fun searchCatalog(
+        query: String,
+        sourceFilter: String,
+        dietFilter: String,
+        limit: Int = 180
+    ): List<FoodItem> = withContext(Dispatchers.IO) {
+        catalogDb.searchFoods(query, sourceFilter, dietFilter, limit)
+    }
+
+    suspend fun topUsdaFoodsForNutrient(
+        nutrientCode: String,
+        basis: String,
+        dietFilter: String,
+        limit: Int = 50
+    ): List<Pair<FoodItem, Double>> = withContext(Dispatchers.IO) {
+        catalogDb.topUsdaFoodsForNutrient(nutrientCode, basis, dietFilter, limit)
+    }
+
+    /** Checks GitHub raw assets for a newer USDA release and updates SQLite catalog atomically if newer. */
+    suspend fun syncUsdaFromGitHub(repoSlug: String, currentVersion: String): Pair<String, Int>? = withContext(Dispatchers.IO) {
+        val cleanSlug = repoSlug.trim().trim('/')
+        if (cleanSlug.isEmpty() || !cleanSlug.contains('/')) return@withContext null
+
+        val base = "https://raw.githubusercontent.com/$cleanSlug/main/katori-android/app/src/main/assets"
+        val verText = httpGetText("$base/usda_version.json") ?: return@withContext null
+        val remoteVer = JSONObject(verText).optString("version", "")
+        if (remoteVer.isEmpty() || remoteVer <= currentVersion) return@withContext null
+
+        val gzBytes = httpGetBytes("$base/usda_foods.json") ?: return@withContext null
+        if (gzBytes.size < 50_000) return@withContext null
+
+        val rawJson = if (gzBytes.size >= 2 && gzBytes[0] == 0x1f.toByte() && gzBytes[1] == 0x8b.toByte()) {
+            GZIPInputStream(gzBytes.inputStream()).bufferedReader().use { it.readText() }
+        } else {
+            gzBytes.toString(Charsets.UTF_8)
         }
-
-        val rawJson = try {
-            val bytes = if (localJson.exists()) localJson.readBytes()
-            else context.assets.open("usda_foods.json").use { it.readBytes() }
-            if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
-                GZIPInputStream(bytes.inputStream()).bufferedReader().use { it.readText() }
-            } else {
-                bytes.toString(Charsets.UTF_8)
-            }
-        } catch (_: Exception) {
-            "[]"
-        }
-
         val arr = JSONArray(rawJson)
         val out = ArrayList<FoodItem>(arr.length())
         for (i in 0 until arr.length()) {
@@ -126,33 +94,14 @@ class IfctRepository(private val context: Context) {
                     tags = o.optString("t", "vegetarian veg"),
                     values = jsonObjectToDoubleMap(o.optJSONObject("v")),
                     errors = emptyMap(),
-                    defaultGrams = 100
+                    defaultGrams = o.optInt("dg", 100)
                 )
             )
         }
-        version to out
-    }
-
-    /** Checks GitHub raw assets for a newer USDA release and caches it locally if newer. */
-    suspend fun syncUsdaFromGitHub(repoSlug: String, currentVersion: String): Pair<String, List<FoodItem>>? = withContext(Dispatchers.IO) {
-        val cleanSlug = repoSlug.trim().trim('/')
-        if (cleanSlug.isEmpty() || !cleanSlug.contains('/')) return@withContext null
-
-        val base = "https://raw.githubusercontent.com/$cleanSlug/main/katori-android/app/src/main/assets"
-        val verText = httpGetText("$base/usda_version.json") ?: return@withContext null
-        val remoteVer = JSONObject(verText).optString("version", "")
-        if (remoteVer.isEmpty() || remoteVer <= currentVersion) return@withContext null
-
-        val gzBytes = httpGetBytes("$base/usda_foods.json") ?: return@withContext null
-        if (gzBytes.size < 50_000) return@withContext null
-
-        val tmpGz = File(context.filesDir, "usda_foods.json.tmp")
-        tmpGz.writeBytes(gzBytes)
-        tmpGz.renameTo(File(context.filesDir, "usda_foods.json"))
-        File(context.filesDir, "usda_version.json").writeText(verText)
+        if (out.isEmpty()) return@withContext null
+        catalogDb.replaceUsdaFoods(remoteVer, out)
         prefs.edit().putLong("usda_last_check_ms", System.currentTimeMillis()).apply()
-
-        loadUsdaFoods()
+        remoteVer to out.size
     }
 
     fun shouldAutoCheckUsda(): Boolean {
@@ -432,34 +381,6 @@ class IfctRepository(private val context: Context) {
 
     fun loadGithubRepo(): String = prefs.getString("github_repo_v3", "Mecodix/Katori") ?: "Mecodix/Katori"
     fun saveGithubRepo(repo: String) = prefs.edit().putString("github_repo_v3", repo.trim()).apply()
-
-    suspend fun loadIndbRecipes(): List<FoodItem> = withContext(Dispatchers.IO) {
-        val rawJson = try {
-            context.assets.open("indb_recipes.json").bufferedReader().use { it.readText() }
-        } catch (_: Exception) {
-            "[]"
-        }
-        val arr = JSONArray(rawJson)
-        val out = ArrayList<FoodItem>(arr.length())
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            out.add(
-                FoodItem(
-                    code = o.getString("c"),
-                    name = o.getString("n"),
-                    scientificName = "Indian Nutrient Databank (INDB)",
-                    localNames = "",
-                    groupName = o.optString("g", "Indian Recipes"),
-                    regions = 0,
-                    tags = o.optString("t", "vegetarian veg"),
-                    values = jsonObjectToDoubleMap(o.optJSONObject("v")),
-                    errors = emptyMap(),
-                    defaultGrams = o.optInt("dg", 150)
-                )
-            )
-        }
-        out
-    }
 
     fun loadDriveAutoBackupEnabled(): Boolean = prefs.getBoolean("drive_auto_backup_v1", false)
     fun saveDriveAutoBackupEnabled(enabled: Boolean) = prefs.edit().putBoolean("drive_auto_backup_v1", enabled).apply()

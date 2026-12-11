@@ -76,8 +76,10 @@ data class KatoriUiState(
     val isLoading: Boolean = true,
     val db: IfctDatabase? = null,
     val allFoods: List<FoodItem> = emptyList(),
-    val indbRecipes: List<FoodItem> = emptyList(),
-    val usdaFoods: List<FoodItem> = emptyList(),
+    val indbCount: Int = 1014,
+    val usdaCount: Int = 8217,
+    val localSearchResults: List<FoodItem> = emptyList(),
+    val usdaLeaderFallback: List<Pair<FoodItem, Double>> = emptyList(),
     val usdaVersion: String = "2026-10-29",
     val rulesVersion: String = "2025.1",
     val isSyncingRules: Boolean = false,
@@ -198,15 +200,16 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         while (navBackStack.size > 24) navBackStack.removeFirst()
     }
     private var onlineSearchJob: Job? = null
+    private var localSearchJob: Job? = null
+    private var leaderFallbackJob: Job? = null
     private var autoDriveSyncJob: Job? = null
 
     init {
         viewModelScope.launch {
             val db = repo.loadDatabase()
-            val indbList = repo.loadIndbRecipes()
+            val stats = repo.loadCatalogStats()
             val rules = repo.loadNutritionRules()
             IfctConstants.activeRules = rules
-            val (usdaVer, usdaList) = repo.loadUsdaFoods()
             val ghRepo = repo.loadGithubRepo()
             val custom = repo.loadCustomFoods()
             val cachedOnline = repo.loadCachedOnlineFoods()
@@ -227,19 +230,23 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 addAll(cachedOnline)
                 addAll(db.foods)
             }
-            val fullLookup = HashMap<String, FoodItem>(mergedFoods.size + usdaList.size + indbList.size)
-            usdaList.forEach { fullLookup[it.code] = it }
-            indbList.forEach { fullLookup[it.code] = it }
+            val fullLookup = HashMap<String, FoodItem>(mergedFoods.size + 64)
             mergedFoods.forEach { fullLookup[it.code] = it }
+
+            // Hydrate only INDB/USDA foods actually referenced in today's log or last 35 days of history
+            val neededCodes = collectHistoryCodes(35, thali).filter { it !in fullLookup }
+            if (neededCodes.isNotEmpty()) {
+                fullLookup.putAll(repo.getCatalogFoodsByCodes(neededCodes))
+            }
             val validThali = thali.filter { fullLookup.containsKey(it.code) }
 
             val base = KatoriUiState(
                 isLoading = false,
                 db = db,
                 allFoods = mergedFoods,
-                indbRecipes = indbList,
-                usdaFoods = usdaList,
-                usdaVersion = usdaVer,
+                indbCount = stats.indbCount,
+                usdaCount = stats.usdaCount,
+                usdaVersion = stats.usdaVersion,
                 rulesVersion = rules.version,
                 githubRepo = ghRepo,
                 foodsByCode = fullLookup,
@@ -256,6 +263,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             )
             val initial = recomputeThaliMetrics(base)
             _ui.value = initial.copy(trendsSummary = buildTrendsSummary(initial, 7))
+            triggerLocalSearch()
 
             if (repo.shouldAutoCheckUsda()) {
                 repo.markUsdaCheckedNow()
@@ -264,7 +272,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     IfctConstants.activeRules = updatedRules
                     _ui.update { s -> recomputeThaliMetrics(s.copy(rulesVersion = updatedRules.version)) }
                 }
-                val updated = repo.syncUsdaFromGitHub(ghRepo, usdaVer)
+                val updated = repo.syncUsdaFromGitHub(ghRepo, stats.usdaVersion)
                 if (updated != null) {
                     applyUpdatedUsda(updated.first, updated.second, showToast = false)
                 }
@@ -363,6 +371,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(subRoute = route, searchExpanded = false, trendsSummary = summary) }
         } else {
             _ui.update { it.copy(subRoute = route, searchExpanded = false) }
+            if (route == SubRoute.LEADERBOARD) refreshUsdaLeaderFallbackIfNeeded()
         }
     }
 
@@ -560,7 +569,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 addAll(s.cachedOnlineFoods)
                 s.db?.foods?.let { addAll(it) }
             }
-            val fullLookup = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code }
+            val fullLookup = mergeLookup(s.foodsByCode, merged)
             var thaliSynced = false
             val nextThali = when {
                 addToLogNow -> {
@@ -648,23 +657,21 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     // --- Search (Offline + Live On-The-Fly USDA & Open Food Facts India) ---
     fun setSearchQuery(q: String) {
         _ui.update { it.copy(searchQuery = q, searchExpanded = true) }
+        triggerLocalSearch()
         triggerOnlineSearchIfNeeded()
     }
 
-    private fun applyUpdatedUsda(newVer: String, newList: List<FoodItem>, showToast: Boolean) {
+    private fun applyUpdatedUsda(newVer: String, newCount: Int, showToast: Boolean) {
         _ui.update { s ->
-            val fullLookup = HashMap<String, FoodItem>(s.allFoods.size + newList.size + s.indbRecipes.size)
-            newList.forEach { fullLookup[it.code] = it }
-            s.indbRecipes.forEach { fullLookup[it.code] = it }
-            s.allFoods.forEach { fullLookup[it.code] = it }
             s.copy(
                 usdaVersion = newVer,
-                usdaFoods = newList,
-                foodsByCode = fullLookup,
+                usdaCount = newCount,
                 isSyncingUsda = false,
-                snackMessage = if (showToast) "USDA updated to $newVer (${newList.size} foods)" else s.snackMessage
+                snackMessage = if (showToast) "USDA updated to $newVer ($newCount foods)" else s.snackMessage
             )
         }
+        triggerLocalSearch()
+        refreshUsdaLeaderFallbackIfNeeded()
     }
 
     fun setGithubRepo(repoSlug: String) {
@@ -711,6 +718,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSearchSource(source: String) {
         _ui.update { it.copy(searchSource = source, onlineError = null, onlineResults = emptyList(), dsldResults = emptyList()) }
+        triggerLocalSearch()
         triggerOnlineSearchIfNeeded(immediate = true)
     }
 
@@ -807,7 +815,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             s.copy(
                 cachedOnlineFoods = nextCached,
                 allFoods = merged,
-                foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code }
+                foodsByCode = mergeLookup(s.foodsByCode, merged)
             )
         }
     }
@@ -900,6 +908,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSearchDietFilter(diet: String) {
         _ui.update { it.copy(searchDietFilter = diet) }
+        triggerLocalSearch()
     }
 
     fun clearSearch() {
@@ -995,18 +1004,39 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         val next = cur.plusDays(deltaDays)
         val nextIso = next.toString()
         val isToday = next == LocalDate.now()
-        val loaded = repo.loadThaliForDate(nextIso, isToday = isToday)
-            .filter { _ui.value.foodsByCode.containsKey(it.code) }
-        _ui.update { s ->
-            recomputeThaliMetrics(
-                s.copy(
-                    selectedDateIso = nextIso,
-                    selectedDateLabel = formatDateLabel(next),
-                    thali = loaded,
-                    snackMessage = null,
-                    snackHasUndo = false
+        val rawLoaded = repo.loadThaliForDate(nextIso, isToday = isToday)
+        val missing = rawLoaded.map { it.code }.filter { it !in _ui.value.foodsByCode }
+        if (missing.isEmpty()) {
+            val loaded = rawLoaded.filter { _ui.value.foodsByCode.containsKey(it.code) }
+            _ui.update { s ->
+                recomputeThaliMetrics(
+                    s.copy(
+                        selectedDateIso = nextIso,
+                        selectedDateLabel = formatDateLabel(next),
+                        thali = loaded,
+                        snackMessage = null,
+                        snackHasUndo = false
+                    )
                 )
-            )
+            }
+        } else {
+            viewModelScope.launch {
+                val fetched = repo.getCatalogFoodsByCodes(missing)
+                _ui.update { s ->
+                    val nextLookup = if (fetched.isEmpty()) s.foodsByCode else s.foodsByCode + fetched
+                    val loaded = rawLoaded.filter { nextLookup.containsKey(it.code) }
+                    recomputeThaliMetrics(
+                        s.copy(
+                            foodsByCode = nextLookup,
+                            selectedDateIso = nextIso,
+                            selectedDateLabel = formatDateLabel(next),
+                            thali = loaded,
+                            snackMessage = null,
+                            snackHasUndo = false
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -1165,11 +1195,21 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 subRoute = SubRoute.LEADERBOARD
             )
         }
+        refreshUsdaLeaderFallbackIfNeeded()
     }
 
-    fun setLeaderNutrient(code: String) = _ui.update { it.copy(leaderNutrient = code) }
-    fun setLeaderBasis(basis: String) = _ui.update { it.copy(leaderBasis = basis) }
-    fun setLeaderDiet(diet: String) = _ui.update { it.copy(leaderDiet = diet) }
+    fun setLeaderNutrient(code: String) {
+        _ui.update { it.copy(leaderNutrient = code) }
+        refreshUsdaLeaderFallbackIfNeeded()
+    }
+    fun setLeaderBasis(basis: String) {
+        _ui.update { it.copy(leaderBasis = basis) }
+        refreshUsdaLeaderFallbackIfNeeded()
+    }
+    fun setLeaderDiet(diet: String) {
+        _ui.update { it.copy(leaderDiet = diet) }
+        refreshUsdaLeaderFallbackIfNeeded()
+    }
 
     // --- Custom Foods ---
 
@@ -1246,7 +1286,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 s.copy(
                     customFoods = nextCustom,
                     allFoods = merged,
-                    foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code },
+                    foodsByCode = mergeLookup(s.foodsByCode, merged),
                     thali = nextThali,
                     customEditSeed = null,
                     customEditingCode = null,
@@ -1313,7 +1353,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 s.copy(
                     customFoods = nextCustom,
                     allFoods = merged,
-                    foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code },
+                    foodsByCode = mergeLookup(s.foodsByCode, merged),
                     thali = nextThali,
                     snackMessage = "Saved \"$cleanName\"",
                     snackHasUndo = false
@@ -1336,7 +1376,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 s.copy(
                     customFoods = nextCustom,
                     allFoods = merged,
-                    foodsByCode = (s.usdaFoods + s.indbRecipes + merged).associateBy { it.code },
+                    foodsByCode = mergeLookup(s.foodsByCode, merged, removedCode = code),
                     thali = nextThali,
                     snackMessage = "Deleted custom food",
                     snackHasUndo = false
@@ -1468,10 +1508,14 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             addAll(cachedOnline)
             addAll(db.foods)
         }
-        val fullLookup = HashMap<String, FoodItem>(merged.size + cur.usdaFoods.size + cur.indbRecipes.size)
-        cur.usdaFoods.forEach { fullLookup[it.code] = it }
-        cur.indbRecipes.forEach { fullLookup[it.code] = it }
+        val fullLookup = HashMap<String, FoodItem>(cur.foodsByCode.size + merged.size)
+        fullLookup.putAll(cur.foodsByCode)
         merged.forEach { fullLookup[it.code] = it }
+        val restoreMissing = collectHistoryCodes(35, repo.loadThaliForDate(cur.selectedDateIso, isToday = cur.selectedDateIso == LocalDate.now().toString()))
+            .filter { it !in fullLookup }
+        if (restoreMissing.isNotEmpty()) {
+            fullLookup.putAll(repo.getCatalogFoodsByCodes(restoreMissing))
+        }
         val isToday = cur.selectedDateIso == LocalDate.now().toString()
         val restoredThali = repo.loadThaliForDate(cur.selectedDateIso, isToday = isToday).filter { fullLookup.containsKey(it.code) }
         _ui.update { s ->
@@ -1544,5 +1588,94 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
 
     fun consumeSnack() {
         _ui.update { it.copy(snackMessage = null, snackHasUndo = false) }
+    }
+
+    // --- SQLite Catalog Helpers ---
+    private fun mergeLookup(
+        existing: Map<String, FoodItem>,
+        merged: List<FoodItem>,
+        removedCode: String? = null
+    ): Map<String, FoodItem> {
+        val out = HashMap<String, FoodItem>(existing.size + merged.size)
+        out.putAll(existing)
+        if (removedCode != null) out.remove(removedCode)
+        merged.forEach { out[it.code] = it }
+        return out
+    }
+
+    private fun collectHistoryCodes(windowDays: Int, todayThali: List<ThaliEntry>): Set<String> {
+        val codes = HashSet<String>(64)
+        todayThali.forEach { codes.add(it.code) }
+        val today = LocalDate.now()
+        for (d in 1..windowDays) {
+            val iso = today.minusDays(d.toLong()).toString()
+            repo.loadThaliForDate(iso, isToday = false).forEach { codes.add(it.code) }
+        }
+        return codes
+    }
+
+    fun cacheCatalogFood(food: FoodItem) {
+        if (_ui.value.foodsByCode.containsKey(food.code)) return
+        _ui.update { s -> s.copy(foodsByCode = s.foodsByCode + (food.code to food)) }
+    }
+
+    private fun triggerLocalSearch() {
+        localSearchJob?.cancel()
+        val cur = _ui.value
+        val src = cur.searchSource
+        if (src == "packaged" || src == "supplements") {
+            _ui.update { it.copy(localSearchResults = emptyList()) }
+            return
+        }
+        val query = cur.searchQuery
+        val diet = cur.searchDietFilter
+        val custom = cur.customFoods
+        val cached = cur.cachedOnlineFoods
+        if (src == "custom") {
+            val ranked = IfctMath.rankFoodsByQuery(
+                custom.asSequence().filter { IfctMath.matchesDietFilter(it.tags, diet) },
+                query,
+                limit = 45
+            )
+            _ui.update { it.copy(localSearchResults = ranked) }
+            return
+        }
+        localSearchJob = viewModelScope.launch {
+            val dbHits = repo.searchCatalog(query, src, diet, limit = 160)
+            val combined = if (src == "all") {
+                sequence {
+                    yieldAll(custom)
+                    yieldAll(cached)
+                    yieldAll(dbHits)
+                }.distinctBy { it.code }
+                    .filter { IfctMath.matchesDietFilter(it.tags, diet) }
+            } else {
+                dbHits.asSequence()
+            }
+            val ranked = IfctMath.rankFoodsByQuery(combined, query, limit = 45)
+            _ui.update { it.copy(localSearchResults = ranked) }
+        }
+    }
+
+    private fun refreshUsdaLeaderFallbackIfNeeded() {
+        leaderFallbackJob?.cancel()
+        val cur = _ui.value
+        val nut = cur.leaderNutrient
+        val basis = cur.leaderBasis
+        val diet = cur.leaderDiet
+        val hasIfct = cur.allFoods.any { f ->
+            f.code != "X003" && !IfctMath.isTabletSupplement(f) &&
+                (if (nut == "enerc") IfctMath.effectiveEnergyKjPer100(f) else (f.values[nut] ?: 0.0)) > 0.0
+        }
+        if (hasIfct) {
+            if (cur.usdaLeaderFallback.isNotEmpty()) {
+                _ui.update { it.copy(usdaLeaderFallback = emptyList()) }
+            }
+            return
+        }
+        leaderFallbackJob = viewModelScope.launch {
+            val top = repo.topUsdaFoodsForNutrient(nut, basis, diet, limit = 50)
+            _ui.update { it.copy(usdaLeaderFallback = top) }
+        }
     }
 }

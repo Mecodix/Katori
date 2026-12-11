@@ -185,7 +185,7 @@ fun MoreHubScreen(
 
     val recipeCount = remember(ui.customFoods) { ui.customFoods.count { it.code.startsWith("REC_") } }
     val customOnlyCount = remember(ui.customFoods) { ui.customFoods.count { !it.code.startsWith("REC_") } }
-    val offlineTotal = (ui.db?.foods?.size ?: 542) + ui.indbRecipes.size + ui.usdaFoods.size
+    val offlineTotal = (ui.db?.foods?.size ?: 542) + ui.indbCount + ui.usdaCount
     val modeName = when (ui.themeMode) { "oled" -> "OLED"; "light" -> "Linen"; else -> "Obsidian" }
     val accentName = when (ui.spiceAccent) { "cardamom" -> "Emerald"; "terracotta" -> "Terracotta"; "jamun" -> "Cobalt"; else -> "Brass" }
 
@@ -857,8 +857,8 @@ fun MoreHubScreen(
                     val sources = listOf(
                         Triple("Clinical Guidelines", "ICMR-NIN 2024, FAO, EFSA (v${ui.rulesVersion})", "RULES_SYNC"),
                         Triple("IFCT 2017", "${ui.db?.foods?.size ?: 528} raw Indian foods, ${ui.db?.nutrients?.size ?: 209} nutrients", "Offline"),
-                        Triple("Anuvaad INDB", "${ui.indbRecipes.size} cooked Indian recipes", "Offline"),
-                        Triple("USDA FoodData", "${ui.usdaFoods.size} whole foods (${ui.usdaVersion})", "USDA_SYNC"),
+                        Triple("Anuvaad INDB", "${ui.indbCount} cooked Indian recipes", "Offline"),
+                        Triple("USDA FoodData", "${ui.usdaCount} whole foods (${ui.usdaVersion})", "USDA_SYNC"),
                         Triple("NIH DSLD v9", "200k+ supplements, tablet doses", "Live API"),
                         Triple("Open Food Facts", "2.8M+ packaged foods", "Live API")
                     )
@@ -1062,31 +1062,15 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
         }.take(25)
     }
 
-    val (ranked, usingUsdaFallback) = remember(ui.allFoods, ui.usdaFoods, ui.leaderNutrient, ui.leaderBasis, ui.leaderDiet) {
-        val nonWholeUsdaGroups = setOf(
-            "USDA · Baby Foods",
-            "USDA · Fast Foods",
-            "USDA · Restaurant Foods",
-            "USDA · Breakfast Cereals",
-            "USDA · Snacks",
-            "USDA · Sweets",
-            "USDA · Beverages",
-            "USDA · Baked Products",
-            "USDA · Meals, Entrees, and Side Dishes",
-            "USDA · Soups, Sauces, and Gravies",
-            "USDA · Sausages and Luncheon Meats",
-            "USDA · American Indian/Alaska Native Foods"
-        )
-        val hasIfctData = ui.allFoods.any { f ->
-            f.code != "X003" && (if (ui.leaderNutrient == "enerc") IfctMath.effectiveEnergyKjPer100(f) else (f.values[ui.leaderNutrient] ?: 0.0)) > 0.0
-        }
-        val pool = if (hasIfctData) {
-            ui.allFoods
-        } else {
-            ui.usdaFoods.filter { it.groupName !in nonWholeUsdaGroups }
-        }
-        val list = pool
-            .filter { it.code != "X003" && IfctMath.matchesDietFilter(it.tags, ui.leaderDiet) }
+    val (ranked, usingUsdaFallback) = remember(ui.allFoods, ui.usdaLeaderFallback, ui.leaderNutrient, ui.leaderBasis, ui.leaderDiet) {
+        val onionCodes = setOf("G017", "G018")
+        val ifctList = ui.allFoods
+            .filter { f ->
+                f.code != "X003" &&
+                    !IfctMath.isTabletSupplement(f) &&
+                    !(f.groupName.equals("Condiments and Spices", ignoreCase = true) && f.code !in onionCodes) &&
+                    IfctMath.matchesDietFilter(f.tags, ui.leaderDiet)
+            }
             .mapNotNull { f ->
                 val raw = if (ui.leaderNutrient == "enerc") IfctMath.effectiveEnergyKjPer100(f) else (f.values[ui.leaderNutrient] ?: 0.0)
                 if (raw <= 0.0) return@mapNotNull null
@@ -1099,7 +1083,11 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             }
             .sortedByDescending { it.second }
             .take(50)
-        list to (!hasIfctData && list.isNotEmpty())
+        if (ifctList.isNotEmpty()) {
+            ifctList to false
+        } else {
+            ui.usdaLeaderFallback to ui.usdaLeaderFallback.isNotEmpty()
+        }
     }
     val maxScore = ranked.firstOrNull()?.second?.takeIf { it > 0.0 } ?: 1.0
 
@@ -1277,6 +1265,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(6.dp)
+                                        .offset(y = (-4).dp)
                                 ) {
                                     val w = size.width.coerceAtMost(140.dp.toPx())
                                     val path = Path().apply {
@@ -1291,6 +1280,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 }
                             }
                         }
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = "rich foods",
                             fontFamily = KatoriFonts.Signature,
@@ -1588,7 +1578,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     .fillMaxWidth()
                     .clickable {
                         focusManager.clearFocus()
-                        vm.openFoodInExplore(food.code)
+                        vm.cacheCatalogFood(food); vm.openFoodInExplore(food.code)
                     }
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -1636,7 +1626,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 .background(p.accBg)
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    vm.addToThali(food.code, IfctMath.realisticServingGrams(food))
+                                    vm.cacheCatalogFood(food); vm.addToThali(food.code, IfctMath.realisticServingGrams(food))
                                 },
                             contentAlignment = Alignment.Center
                         ) {

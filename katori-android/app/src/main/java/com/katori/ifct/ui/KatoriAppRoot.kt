@@ -797,28 +797,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
 
     val isLiveSource = ui.searchSource == "packaged" || ui.searchSource == "supplements"
 
-    val localResults: List<FoodItem> = remember(ui.searchQuery, ui.searchDietFilter, ui.allFoods, ui.customFoods, ui.indbRecipes, ui.usdaFoods, ui.searchSource) {
-        if (isLiveSource) emptyList()
-        else {
-            val seq = if (ui.searchSource == "all") {
-                sequence {
-                    yieldAll(ui.customFoods)
-                    yieldAll(ui.allFoods)
-                    yieldAll(ui.indbRecipes)
-                    yieldAll(ui.usdaFoods)
-                }.distinctBy { it.code }
-            } else {
-                when (ui.searchSource) {
-                    "custom" -> ui.customFoods.asSequence()
-                    "recipes" -> ui.indbRecipes.asSequence()
-                    "usda" -> ui.usdaFoods.asSequence()
-                    else -> ui.allFoods.asSequence()
-                }
-            }.filter { IfctMath.matchesDietFilter(it.tags, ui.searchDietFilter) }
-
-            IfctMath.rankFoodsByQuery(seq, ui.searchQuery, limit = 45)
-        }
-    }
+    val localResults: List<FoodItem> = if (isLiveSource) emptyList() else ui.localSearchResults
 
     val shape = RoundedCornerShape(16.dp)
 
@@ -1038,7 +1017,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             if (ui.recipePickerMode) {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 vm.pickRecipeIngredient(food)
-                                            } else if (ui.searchSource != "packaged") vm.openFoodInExplore(food.code)
+                                            } else if (ui.searchSource != "packaged") { vm.cacheCatalogFood(food); vm.openFoodInExplore(food.code) }
                                             else vm.openOnlineFoodInExplore(food)
                                         }
                                         .padding(horizontal = 14.dp, vertical = 11.dp),
@@ -1069,7 +1048,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                             if (ui.recipePickerMode) {
                                                 focusManager.clearFocus()
                                                 vm.pickRecipeIngredient(food)
-                                            } else if (ui.searchSource != "packaged") vm.addToThali(food.code, servG)
+                                            } else if (ui.searchSource != "packaged") { vm.cacheCatalogFood(food); vm.addToThali(food.code, servG) }
                                             else vm.addOnlineFoodToThali(food, servG)
                                         },
                                         modifier = Modifier.height(28.dp)
