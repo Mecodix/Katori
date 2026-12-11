@@ -9,13 +9,24 @@ Builds app/src/main/assets/katori_catalog.db (SQLite + FTS4) from:
 Also sanitizes the known IFCT 2017 1,000x unit-shift bug on vitb6c (Vitamin B6)
 and biot (Vitamin B7/Biotin) in Fish/Shellfish/Mollusks (Groups P, Q, R, S).
 """
+import gzip
 import json
 import os
 import sqlite3
 import sys
 
-ASSETS_DIR = os.path.join(os.path.dirname(__file__), "..", "app", "src", "main", "assets")
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.path.join(ROOT_DIR, "data")
+ASSETS_DIR = os.path.join(ROOT_DIR, "app", "src", "main", "assets")
 OUT_DB = os.path.join(ASSETS_DIR, "katori_catalog.db")
+
+
+def load_json_maybe_gz(path):
+    with open(path, "rb") as f:
+        raw = f.read()
+    if len(raw) >= 2 and raw[0] == 0x1F and raw[1] == 0x8B:
+        return json.loads(gzip.decompress(raw).decode("utf-8"))
+    return json.loads(raw.decode("utf-8"))
 CATALOG_SCHEMA_VERSION = "1"
 
 
@@ -87,8 +98,7 @@ def main():
     """)
 
     # 1. IFCT 2017
-    with open(os.path.join(ASSETS_DIR, "ifct2017.json"), encoding="utf-8") as f:
-        ifct = json.load(f)
+    ifct = load_json_maybe_gz(os.path.join(DATA_DIR, "ifct2017.json"))
 
     for n in ifct["nutrients"]:
         cur.execute(
@@ -131,8 +141,7 @@ def main():
         ifct_count += 1
 
     # 2. INDB Cooked Recipes
-    with open(os.path.join(ASSETS_DIR, "indb_recipes.json"), encoding="utf-8") as f:
-        indb = json.load(f)
+    indb = load_json_maybe_gz(os.path.join(DATA_DIR, "indb_recipes.json"))
     indb_count = 0
     for x in indb:
         code = x["c"]
@@ -152,10 +161,8 @@ def main():
         indb_count += 1
 
     # 3. USDA Foundation + SR Legacy
-    with open(os.path.join(ASSETS_DIR, "usda_foods.json"), encoding="utf-8") as f:
-        usda = json.load(f)
-    with open(os.path.join(ASSETS_DIR, "usda_version.json"), encoding="utf-8") as f:
-        usda_ver = json.load(f).get("version", "v2025.1")
+    usda = load_json_maybe_gz(os.path.join(DATA_DIR, "usda_foods.json"))
+    usda_ver = load_json_maybe_gz(os.path.join(DATA_DIR, "usda_version.json")).get("version", "v2025.1")
 
     usda_count = 0
     for x in usda:

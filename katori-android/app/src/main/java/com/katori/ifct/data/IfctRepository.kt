@@ -69,7 +69,7 @@ class IfctRepository(private val context: Context) {
         val cleanSlug = repoSlug.trim().trim('/')
         if (cleanSlug.isEmpty() || !cleanSlug.contains('/')) return@withContext null
 
-        val base = "https://raw.githubusercontent.com/$cleanSlug/main/katori-android/app/src/main/assets"
+        val base = "https://raw.githubusercontent.com/$cleanSlug/main/katori-android/data"
         val verText = httpGetText("$base/usda_version.json") ?: return@withContext null
         val remoteVer = JSONObject(verText).optString("version", "")
         if (remoteVer.isEmpty() || remoteVer <= currentVersion) return@withContext null

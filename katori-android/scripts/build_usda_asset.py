@@ -201,7 +201,7 @@ def main():
 
     # Foundation Foods take precedence; append SR Legacy
     merged = f_foods + sr_foods
-    assets_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "src", "main", "assets")
+    assets_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
     os.makedirs(assets_dir, exist_ok=True)
 
     gz_path = os.path.join(assets_dir, "usda_foods.json")
