@@ -431,7 +431,7 @@ class NivaCatalogDb(private val context: Context) {
             }
         }
         // Derive total fat (fatce) for USDA Foundation oils/dressings that report fatty acid totals without nutrient 204
-        if ((values["fatce"] ?: 0.0) <= 0.0) {
+        if (values is HashMap<String, Double> && (values["fatce"] ?: 0.0) <= 0.0) {
             val faSum = (values["fasat"] ?: 0.0) + (values["fams"] ?: 0.0) + (values["fapu"] ?: 0.0)
             if (faSum > 0.5) {
                 values["fatce"] = (faSum / 0.956).coerceAtMost(100.0)
