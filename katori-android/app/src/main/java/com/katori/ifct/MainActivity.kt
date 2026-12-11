@@ -2,6 +2,7 @@ package com.katori.ifct
 
 import android.app.UiModeManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -44,8 +45,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val umm = getSystemService(UiModeManager::class.java)
-            val nightMode = if (mode == "light") UiModeManager.MODE_NIGHT_NO else UiModeManager.MODE_NIGHT_YES
-            umm?.setApplicationNightMode(nightMode)
+            val wantNight = mode != "light"
+            val curNightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            val curIsNight = curNightMask == Configuration.UI_MODE_NIGHT_YES
+            if (curIsNight != wantNight) {
+                val nightMode = if (wantNight) UiModeManager.MODE_NIGHT_YES else UiModeManager.MODE_NIGHT_NO
+                umm?.setApplicationNightMode(nightMode)
+            }
         }
     }
 }

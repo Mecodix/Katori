@@ -1,6 +1,8 @@
 package com.katori.ifct.ui.theme
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -11,10 +13,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +56,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +73,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import com.katori.ifct.R
 
 @Immutable
@@ -146,6 +158,112 @@ fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
 
 /** Global high-craft deceleration curve used consistently across all transitions in Katori. */
 val KatoriEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+
+/**
+ * Soft, unbounded radial glow wave originating from the exact tap point.
+ * Feathers smoothly to 0% alpha with no rectangular or rounded-pill edges,
+ * so flat editorial rows feel responsive without ever clipping text or drawing boxes.
+ */
+private data class KatoriWaveIndication(
+    private val color: Color,
+    private val maxAlpha: Float
+) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        KatoriWaveNode(interactionSource, color, maxAlpha)
+}
+
+private class KatoriWaveNode(
+    private val interactionSource: InteractionSource,
+    private val color: Color,
+    private val maxAlpha: Float
+) : Modifier.Node(), DrawModifierNode {
+
+    private var pressOffset: Offset = Offset.Unspecified
+    private val radiusFraction = Animatable(0f)
+    private val alphaAnim = Animatable(0f)
+    private var animJob: Job? = null
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> {
+                        pressOffset = interaction.pressPosition
+                        invalidateDraw()
+                        animJob?.cancel()
+                        animJob = coroutineScope.launch {
+                            radiusFraction.snapTo(0.18f)
+                            alphaAnim.snapTo(0f)
+                            launch {
+                                alphaAnim.animateTo(
+                                    targetValue = maxAlpha,
+                                    animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing)
+                                )
+                            }
+                            radiusFraction.animateTo(
+                                targetValue = 1f,
+                                animationSpec = tween(durationMillis = 280, easing = KatoriEasing)
+                            )
+                        }
+                    }
+                    is PressInteraction.Release -> {
+                        animJob?.cancel()
+                        animJob = coroutineScope.launch {
+                            launch {
+                                radiusFraction.animateTo(
+                                    targetValue = 1.18f,
+                                    animationSpec = tween(durationMillis = 280, easing = KatoriEasing)
+                                )
+                            }
+                            if (alphaAnim.value < maxAlpha * 0.7f) {
+                                alphaAnim.animateTo(
+                                    targetValue = maxAlpha * 0.85f,
+                                    animationSpec = tween(durationMillis = 55, easing = FastOutSlowInEasing)
+                                )
+                            }
+                            alphaAnim.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                            )
+                        }
+                    }
+                    is PressInteraction.Cancel -> {
+                        animJob?.cancel()
+                        animJob = coroutineScope.launch {
+                            alphaAnim.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        drawContent()
+        val a = alphaAnim.value
+        if (a > 0.001f && pressOffset != Offset.Unspecified) {
+            val baseRadius = 92.dp.toPx()
+            val currentRadius = (baseRadius * radiusFraction.value).coerceAtLeast(1f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to color.copy(alpha = a),
+                        0.45f to color.copy(alpha = a * 0.55f),
+                        0.80f to color.copy(alpha = a * 0.16f),
+                        1.0f to Color.Transparent
+                    ),
+                    center = pressOffset,
+                    radius = currentRadius
+                ),
+                radius = currentRadius,
+                center = pressOffset
+            )
+        }
+    }
+}
 
 val LocalKatoriPalette = compositionLocalOf { buildKatoriPalette("dimmed", "saffron") }
 
@@ -242,11 +360,21 @@ fun KatoriTheme(
             }
         )
     }
+    val waveIndication = remember(palette.isDark, palette.ink) {
+        KatoriWaveIndication(
+            color = palette.ink,
+            maxAlpha = if (palette.isDark) 0.15f else 0.11f
+        )
+    }
     CompositionLocalProvider(
         LocalKatoriPalette provides palette,
         LocalRippleConfiguration provides rippleConfig
     ) {
-        MaterialTheme(colorScheme = colorScheme, typography = KatoriTypography, content = content)
+        MaterialTheme(colorScheme = colorScheme, typography = KatoriTypography) {
+            CompositionLocalProvider(LocalIndication provides waveIndication) {
+                content()
+            }
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 package com.katori.ifct.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -580,6 +581,24 @@ fun MoreHubScreen(
                         }
                     )
                     HorizontalDivider(thickness = 0.75.dp, color = p.sep)
+                    val installedVersion = remember(hubContext) {
+                        runCatching {
+                            hubContext.packageManager.getPackageInfo(hubContext.packageName, 0).versionName ?: "1.0.0"
+                        }.getOrDefault("1.0.0")
+                    }
+                    SlimUtilityRow(
+                        title = "App Updates",
+                        value = when {
+                            ui.isCheckingAppUpdate -> "Checking…"
+                            ui.appUpdateInfo != null -> "v${ui.appUpdateInfo.latestVersion} available"
+                            else -> "v$installedVersion"
+                        },
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            vm.openAppUpdateDialog()
+                        }
+                    )
+                    HorizontalDivider(thickness = 0.75.dp, color = p.sep)
                 }
             }
         }
@@ -588,6 +607,51 @@ fun MoreHubScreen(
             modifier = Modifier.align(Alignment.TopCenter),
             height = statusTop + 28.dp,
             visible = moreScrolled
+        )
+    }
+
+    // In-App GitHub Release Update Dialog
+    val updateInfo = ui.appUpdateInfo
+    if (ui.showAppUpdateDialog && updateInfo != null) {
+        AlertDialog(
+            onDismissRequest = { vm.dismissAppUpdateDialog() },
+            containerColor = p.tonal1,
+            titleContentColor = p.ink,
+            textContentColor = p.inkSub,
+            title = {
+                Text(
+                    text = "Katori v${updateInfo.latestVersion} Available",
+                    fontFamily = KatoriFonts.Signature,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp,
+                    color = p.ink
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (updateInfo.releaseNotes.isNotBlank()) updateInfo.releaseNotes.take(600) else "A newer release of Katori is ready to install from GitHub Releases.",
+                        fontFamily = KatoriFonts.Manrope,
+                        fontSize = 13.5.sp,
+                        color = p.inkSub
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.dismissAppUpdateDialog()
+                    runCatching {
+                        hubContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.downloadUrl)))
+                    }
+                }) {
+                    Text("Download APK", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.dismissAppUpdateDialog() }) {
+                    Text("Later", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+                }
+            }
         )
     }
 
@@ -987,7 +1051,6 @@ private fun SlimUtilityRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1929,7 +1992,9 @@ private val CUSTOM_NUTRIENT_GROUPS: List<Pair<String, List<NutrientInputSpec>>> 
         NutrientInputSpec("pantac", "Vitamin B5", "mg", 1e-3),
         NutrientInputSpec("vitb6c", "Vitamin B6", "mg", 1e-3),
         NutrientInputSpec("biot", "Vitamin B7 (Biotin)", "µg", 1e-6),
-        NutrientInputSpec("folsum", "Vitamin B9 (Folate)", "µg", 1e-6)
+        NutrientInputSpec("folsum", "Vitamin B9 (Folate)", "µg", 1e-6),
+        NutrientInputSpec("vitb12", "Vitamin B12", "µg", 1e-6),
+        NutrientInputSpec("choln", "Choline", "mg", 1e-3)
     ),
     "Minerals" to listOf(
         NutrientInputSpec("ca", "Calcium", "mg", 1e-3),
@@ -1953,13 +2018,15 @@ private val CUSTOM_NUTRIENT_GROUPS: List<Pair<String, List<NutrientInputSpec>>> 
         NutrientInputSpec("facn6", "Omega-6", "g", 1.0),
         NutrientInputSpec("cholc", "Cholesterol", "mg", 1e-3)
     ),
-    "Essential Amino Acids" to listOf(
+    "Amino Acids (Protein Quality)" to listOf(
         NutrientInputSpec("his", "Histidine", "mg", 1e-3),
         NutrientInputSpec("ile", "Isoleucine", "mg", 1e-3),
         NutrientInputSpec("leu", "Leucine", "mg", 1e-3),
         NutrientInputSpec("lys", "Lysine", "mg", 1e-3),
         NutrientInputSpec("met", "Methionine", "mg", 1e-3),
+        NutrientInputSpec("cys", "Cystine", "mg", 1e-3),
         NutrientInputSpec("phe", "Phenylalanine", "mg", 1e-3),
+        NutrientInputSpec("tyr", "Tyrosine", "mg", 1e-3),
         NutrientInputSpec("thr", "Threonine", "mg", 1e-3),
         NutrientInputSpec("trp", "Tryptophan", "mg", 1e-3),
         NutrientInputSpec("val", "Valine", "mg", 1e-3)
@@ -1995,6 +2062,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
         }
     }
     var editingCode by remember { mutableStateOf<String?>(null) }
+    var seedBaseValues by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
     var name by remember { mutableStateOf("") }
     var isTablet by remember { mutableStateOf(false) }
     var serving by remember { mutableStateOf("100") }
@@ -2022,6 +2090,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
         val servG = if (tab) 100 else (src.defaultGrams ?: 100)
         val mult = servG / 100.0
         editingCode = if (asEdit) src.code else null
+        seedBaseValues = src.values
         name = if (asEdit) src.name else "${src.name} (Custom)"
         isTablet = tab
         serving = servG.toString()
@@ -2045,7 +2114,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
     }
 
     fun resetForm() {
-        editingCode = null; name = ""; isTablet = false; serving = "100"; dietTag = "vegetarian veg"
+        editingCode = null; seedBaseValues = emptyMap(); name = ""; isTablet = false; serving = "100"; dietTag = "vegetarian veg"
         prot = ""; carb = ""; fat = ""; fib = ""; kcal = ""; nutInputs.clear(); openGroup = null
     }
 
@@ -2198,8 +2267,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                    .clickable { populateFromFood(item, asEdit = true) }
+                                .clickable { populateFromFood(item, asEdit = true) }
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp),
@@ -2485,8 +2553,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { openGroup = if (isOpen) null else groupTitle }
+                                    .clickable { openGroup = if (isOpen) null else groupTitle }
                                     .padding(vertical = 15.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -2576,17 +2643,18 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 val fibVal = fib.toDoubleOrNull() ?: 0.0
                                 val kcVal = kcal.toDoubleOrNull() ?: (pVal * 4.0 + cVal * 4.0 + fVal * 9.0)
 
-                                val map100 = HashMap<String, Double>()
-                                if (kcVal > 0) map100["enerc"] = kcVal * 4.184 * scaleTo100
-                                if (pVal > 0) map100["protcnt"] = pVal * scaleTo100
-                                if (cVal > 0) map100["choavldf"] = cVal * scaleTo100
-                                if (fVal > 0) map100["fatce"] = fVal * scaleTo100
-                                if (fibVal > 0) map100["fibtg"] = fibVal * scaleTo100
+                                val map100 = HashMap<String, Double>(seedBaseValues)
+                                if (kcVal > 0) map100["enerc"] = kcVal * 4.184 * scaleTo100 else map100.remove("enerc")
+                                if (pVal > 0) map100["protcnt"] = pVal * scaleTo100 else map100.remove("protcnt")
+                                if (cVal > 0) map100["choavldf"] = cVal * scaleTo100 else map100.remove("choavldf")
+                                if (fVal > 0) map100["fatce"] = fVal * scaleTo100 else map100.remove("fatce")
+                                if (fibVal > 0) map100["fibtg"] = fibVal * scaleTo100 else map100.remove("fibtg")
 
                                 for ((_, specs) in CUSTOM_NUTRIENT_GROUPS) {
                                     for (spec in specs) {
                                         val v = nutInputs[spec.code]?.toDoubleOrNull() ?: 0.0
                                         if (v > 0.0) map100[spec.code] = v * spec.toGramsMult * scaleTo100
+                                        else map100.remove(spec.code)
                                     }
                                 }
 
@@ -3364,8 +3432,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                    .clickable { rdaMenuOpen = true },
+                                        .clickable { rdaMenuOpen = true },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -3439,8 +3506,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                    .clickable { showOverride = !showOverride },
+                                        .clickable { showOverride = !showOverride },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -3532,8 +3598,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { rdaMenuOpen = true },
+                                    .clickable { rdaMenuOpen = true },
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

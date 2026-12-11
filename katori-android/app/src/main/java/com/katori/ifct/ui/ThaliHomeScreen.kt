@@ -84,6 +84,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import com.katori.ifct.model.FoodItem
 import com.katori.ifct.model.GapSuggestion
@@ -121,7 +123,7 @@ fun ThaliHomeScreen(
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
     val listState = rememberLazyListState()
-    val rowHeightPx = with(density) { 68.dp.toPx() }
+    var rowHeightPx by remember { mutableFloatStateOf(with(density) { 68.dp.toPx() }) }
 
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) focusManager.clearFocus()
@@ -169,6 +171,7 @@ fun ThaliHomeScreen(
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
+        userScrollEnabled = draggingCode == null,
         modifier = Modifier
             .fillMaxSize()
             .clickable(
@@ -190,7 +193,6 @@ fun ThaliHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
                         .clickable {
                             focusManager.clearFocus()
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -340,7 +342,6 @@ fun ThaliHomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     focusManager.clearFocus()
                                     vm.toggleGapsExpanded()
@@ -552,16 +553,21 @@ fun ThaliHomeScreen(
                         exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(140)),
                         modifier = Modifier
                             .zIndex(if (isDragging) 5f else 0f)
-                            .animateItem(
-                                fadeInSpec = tween(260, easing = FastOutSlowInEasing),
-                                placementSpec = spring<IntOffset>(dampingRatio = 0.82f, stiffness = 360f),
-                                fadeOutSpec = tween(160)
+                            .onSizeChanged { if (it.height > 0 && !isDragging) rowHeightPx = it.height.toFloat() }
+                            .then(
+                                if (!isDragging) {
+                                    Modifier.animateItem(
+                                        fadeInSpec = tween(260, easing = FastOutSlowInEasing),
+                                        placementSpec = spring<IntOffset>(dampingRatio = 0.86f, stiffness = 420f),
+                                        fadeOutSpec = tween(160)
+                                    )
+                                } else Modifier
                             )
                     ) {
                     SwipeToDismissBox(
                         state = dismissState,
                         enableDismissFromStartToEnd = false,
-                        enableDismissFromEndToStart = !isDragging,
+                        enableDismissFromEndToStart = draggingCode == null,
                         backgroundContent = {
                             Box(
                                 modifier = Modifier
@@ -587,19 +593,23 @@ fun ThaliHomeScreen(
                             dragTranslationY = if (isDragging) dragOffsetY else 0f,
                             onDragStart = {
                                 focusManager.clearFocus()
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                draggingCode = entry.code
-                                draggingIndex = index
-                                dragOffsetY = 0f
+                                val liveIdx = ui.thali.indexOfFirst { it.code == entry.code }
+                                if (liveIdx >= 0) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    draggingCode = entry.code
+                                    draggingIndex = liveIdx
+                                    dragOffsetY = 0f
+                                }
                             },
                             onDragDelta = { deltaY ->
-                                if (draggingCode == entry.code) {
+                                if (draggingCode == entry.code && draggingIndex >= 0 && ui.thali.isNotEmpty()) {
                                     dragOffsetY += deltaY
-                                    val target = (draggingIndex + (dragOffsetY / rowHeightPx).roundToInt())
+                                    val stepPx = rowHeightPx.coerceAtLeast(40f)
+                                    val target = (draggingIndex + (dragOffsetY / stepPx).roundToInt())
                                         .coerceIn(0, ui.thali.lastIndex)
                                     if (target != draggingIndex) {
                                         vm.moveThaliItem(draggingIndex, target)
-                                        dragOffsetY -= (target - draggingIndex) * rowHeightPx
+                                        dragOffsetY -= (target - draggingIndex) * stepPx
                                         draggingIndex = target
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     }
@@ -935,6 +945,9 @@ private fun ThaliLedgerRow(
     val p = LocalKatoriPalette.current
     val kcal = (IfctMath.scaledValue(food, "enerc", entry.grams) / 4.184).roundToInt()
     val prot = IfctMath.scaledValue(food, "protcnt", entry.grams)
+    val latestDragStart by rememberUpdatedState(onDragStart)
+    val latestDragDelta by rememberUpdatedState(onDragDelta)
+    val latestDragEnd by rememberUpdatedState(onDragEnd)
 
     Column(
         modifier = Modifier
@@ -948,12 +961,12 @@ private fun ThaliLedgerRow(
             .background(if (isDragging) p.tonal1 else p.bg)
             .pointerInput(entry.code) {
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { onDragStart() },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragEnd() },
+                    onDragStart = { latestDragStart() },
+                    onDragEnd = { latestDragEnd() },
+                    onDragCancel = { latestDragEnd() },
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        onDragDelta(dragAmount.y)
+                        latestDragDelta(dragAmount.y)
                     }
                 )
             }
@@ -967,8 +980,7 @@ private fun ThaliLedgerRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable(onClick = onOpenExplore)
+                    .clickable(enabled = !isDragging, onClick = onOpenExplore)
                     .padding(end = 12.dp)
             ) {
                 Text(
@@ -1087,7 +1099,6 @@ private fun CloseYourGapsInlineContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onInspectFood(sug) }
                         .padding(vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,

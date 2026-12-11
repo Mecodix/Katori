@@ -935,8 +935,7 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { vm.openFoodInExplore(item.code, serv) }
+                                    .clickable { vm.openFoodInExplore(item.code, serv) }
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),

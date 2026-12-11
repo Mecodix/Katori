@@ -34,6 +34,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -72,6 +74,12 @@ data class TrendsSummary(
 )
 
 @Immutable
+data class AppUpdateInfo(
+    val latestVersion: String,
+    val downloadUrl: String,
+    val releaseNotes: String
+)
+
 data class KatoriUiState(
     val isLoading: Boolean = true,
     val db: IfctDatabase? = null,
@@ -116,6 +124,9 @@ data class KatoriUiState(
     val driveAutoBackupEnabled: Boolean = false,
     val driveLastSynced: String? = null,
     val isSyncingDrive: Boolean = false,
+    val isCheckingAppUpdate: Boolean = false,
+    val appUpdateInfo: AppUpdateInfo? = null,
+    val showAppUpdateDialog: Boolean = false,
     val onlineError: String? = null,
 
 
@@ -1492,6 +1503,115 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     }
             }
         }
+    }
+
+    // --- In-App GitHub Releases Update Checker ---
+    fun openAppUpdateDialog() {
+        if (_ui.value.appUpdateInfo != null) {
+            _ui.update { it.copy(showAppUpdateDialog = true) }
+        } else {
+            checkAppUpdate(manual = true)
+        }
+    }
+
+    fun dismissAppUpdateDialog() {
+        _ui.update { it.copy(showAppUpdateDialog = false) }
+    }
+
+    fun checkAppUpdate(manual: Boolean = true) {
+        if (_ui.value.isCheckingAppUpdate) return
+        _ui.update { it.copy(isCheckingAppUpdate = true) }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val currentVer = runCatching {
+                        app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "1.0.0"
+                    }.getOrDefault("1.0.0")
+                    val conn = (URL("https://api.github.com/repos/Mecodix/Katori/releases/latest").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 8000
+                        readTimeout = 8000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "Katori-Android/$currentVer")
+                    }
+                    try {
+                        val code = conn.responseCode
+                        if (code == 404) return@runCatching Triple("NO_RELEASE", currentVer, null as AppUpdateInfo?)
+                        if (code !in 200..299) return@runCatching Triple("HTTP_$code", currentVer, null as AppUpdateInfo?)
+                        val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                        val json = JSONObject(raw)
+                        val tag = json.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
+                        val htmlUrl = json.optString("html_url", "https://github.com/Mecodix/Katori/releases/latest")
+                        val body = json.optString("body", "").trim()
+                        var apkUrl = htmlUrl
+                        val assets = json.optJSONArray("assets")
+                        if (assets != null) {
+                            for (i in 0 until assets.length()) {
+                                val a = assets.optJSONObject(i) ?: continue
+                                val name = a.optString("name", "")
+                                val dl = a.optString("browser_download_url", "")
+                                if (name.endsWith(".apk", ignoreCase = true) && dl.isNotBlank()) {
+                                    apkUrl = dl
+                                    break
+                                }
+                            }
+                        }
+                        if (tag.isNotBlank() && isNewerSemVer(tag, currentVer)) {
+                            Triple("UPDATE", currentVer, AppUpdateInfo(tag, apkUrl, body))
+                        } else {
+                            Triple("UP_TO_DATE", currentVer, null as AppUpdateInfo?)
+                        }
+                    } finally {
+                        conn.disconnect()
+                    }
+                }.getOrElse { Triple("ERROR", "1.0.0", null as AppUpdateInfo?) }
+            }
+            val (status, currentVer, info) = result
+            when (status) {
+                "UPDATE" -> _ui.update {
+                    it.copy(
+                        isCheckingAppUpdate = false,
+                        appUpdateInfo = info,
+                        showAppUpdateDialog = manual || it.showAppUpdateDialog
+                    )
+                }
+                "UP_TO_DATE" -> _ui.update {
+                    it.copy(
+                        isCheckingAppUpdate = false,
+                        appUpdateInfo = null,
+                        snackMessage = if (manual) "You're on the latest version (v$currentVer)" else it.snackMessage,
+                        snackHasUndo = false
+                    )
+                }
+                "NO_RELEASE" -> _ui.update {
+                    it.copy(
+                        isCheckingAppUpdate = false,
+                        snackMessage = if (manual) "No GitHub Release published yet" else it.snackMessage,
+                        snackHasUndo = false
+                    )
+                }
+                else -> _ui.update {
+                    it.copy(
+                        isCheckingAppUpdate = false,
+                        snackMessage = if (manual) "Couldn't check for updates right now" else it.snackMessage,
+                        snackHasUndo = false
+                    )
+                }
+            }
+        }
+    }
+
+    private fun isNewerSemVer(latest: String, current: String): Boolean {
+        val lParts = latest.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val cParts = current.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val len = maxOf(lParts.size, cParts.size)
+        for (i in 0 until len) {
+            val l = lParts.getOrElse(i) { 0 }
+            val c = cParts.getOrElse(i) { 0 }
+            if (l != c) return l > c
+        }
+        return false
     }
 
     // --- Export / Import ---

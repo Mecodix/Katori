@@ -404,18 +404,41 @@ class KatoriCatalogDb(private val context: Context) {
     }
 
     private fun cursorToFood(c: Cursor): FoodItem {
+        val code = c.getString(0)
         val defaultGrams = if (c.isNull(7)) null else c.getInt(7)
         val vJson = c.getString(8)
         val eJson = c.getString(9)
+        val values = parseDoubleMap(vJson)
+        // IFCT 2017 stores raw unconverted carotenoids in `vita` (retol + cartb + carta + crpxb)
+        // instead of µg RAE (Retinol Activity Equivalents). Convert IFCT foods to standard
+        // NIH/USDA/Cronometer/FAO-WHO µg RAE: Retinol + (Beta-Carotene / 12) + ((Alpha-Carotene + Beta-Cryptoxanthin) / 24).
+        val isIfct = !code.startsWith("USDA_") && !code.startsWith("INDB_") &&
+            !code.startsWith("REC_") && !code.startsWith("CUST_") &&
+            !code.startsWith("OFF_") && !code.startsWith("DSLD_")
+        if (isIfct && values is HashMap<String, Double>) {
+            val cartb = values["cartb"] ?: 0.0
+            val carta = values["carta"] ?: 0.0
+            val crpxb = values["crpxb"] ?: 0.0
+            val cartbeq = values["cartbeq"] ?: 0.0
+            if (cartb > 0.0 || carta > 0.0 || crpxb > 0.0 || cartbeq > 0.0) {
+                val retol = values["retol"] ?: 0.0
+                val rae = if (cartb > 0.0 || carta > 0.0 || crpxb > 0.0) {
+                    retol + (cartb / 12.0) + ((carta + crpxb) / 24.0)
+                } else {
+                    retol + (cartbeq / 12.0)
+                }
+                if (rae > 0.0) values["vita"] = rae
+            }
+        }
         return FoodItem(
-            code = c.getString(0),
+            code = code,
             name = c.getString(1),
             scientificName = c.getString(2),
             localNames = c.getString(3),
             groupName = c.getString(4),
             regions = c.getInt(5),
             tags = c.getString(6),
-            values = parseDoubleMap(vJson),
+            values = values,
             errors = if (eJson.length <= 2) emptyMap() else parseDoubleMap(eJson),
             defaultGrams = defaultGrams
         )

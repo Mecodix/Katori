@@ -92,6 +92,7 @@ import com.katori.ifct.model.RatioCardData
 import com.katori.ifct.ui.theme.FoodMetaText
 import com.katori.ifct.ui.theme.KatoriBowlArc
 import com.katori.ifct.ui.theme.KatoriChip
+import com.katori.ifct.ui.theme.KatoriEasing
 import com.katori.ifct.ui.theme.KatoriFonts
 import com.katori.ifct.ui.theme.KatoriSurface
 import com.katori.ifct.ui.theme.LocalKatoriPalette
@@ -269,8 +270,7 @@ fun ThaliDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                        .clickable { insightsExpanded = !insightsExpanded }
+                            .clickable { insightsExpanded = !insightsExpanded }
                             .padding(vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -567,14 +567,29 @@ fun ExploreScreen(
     val existingEntry = ui.thali.firstOrNull { it.code == food.code }
     val presets = remember(food.code) { IfctMath.portionPresetsForFood(food) }
 
-    val energyRaw = IfctMath.scaledValue(food, "enerc", ui.grams)
+    val energyRaw = IfctMath.scaledValue(food, "enerc", ui.grams).coerceAtLeast(0.0)
     val animEnergyRaw: Float by animateFloatAsState(
         targetValue = energyRaw.toFloat(),
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = 700f),
+        animationSpec = tween(durationMillis = 250, easing = KatoriEasing),
         label = "expEnergyRaw"
     )
-    val energyFmt = IfctMath.formatNutrient("enerc", animEnergyRaw.toDouble(), db.nutrientsByCode["enerc"], ui.useKcal)
-    val altEnergyFmt = IfctMath.formatNutrient("enerc", animEnergyRaw.toDouble(), db.nutrientsByCode["enerc"], !ui.useKcal)
+    val safeAnimEnergy = animEnergyRaw.toDouble().coerceAtLeast(0.0)
+    val targetKcal = energyRaw / 4.184
+    val useDecimalKcal = targetKcal > 0.0 && targetKcal < 10.0
+    val animKcalVal = safeAnimEnergy / 4.184
+    val primaryEnergyText = if (ui.useKcal) {
+        if (useDecimalKcal) String.format(Locale.US, "%.1f", animKcalVal).removeSuffix(".0")
+        else String.format(Locale.US, "%,d", animKcalVal.roundToInt())
+    } else {
+        String.format(Locale.US, "%,d", safeAnimEnergy.roundToInt())
+    }
+    val primaryEnergyUnit = if (ui.useKcal) "kcal" else "kJ"
+    val altEnergyText = if (!ui.useKcal) {
+        if (useDecimalKcal) "${String.format(Locale.US, "%.1f", animKcalVal).removeSuffix(".0")} kcal"
+        else "${String.format(Locale.US, "%,d", animKcalVal.roundToInt())} kcal"
+    } else {
+        "${String.format(Locale.US, "%,d", safeAnimEnergy.roundToInt())} kJ"
+    }
     val protG = IfctMath.scaledValue(food, "protcnt", ui.grams)
     val carbG = IfctMath.scaledValue(food, "choavldf", ui.grams)
     val fatG = IfctMath.scaledValue(food, "fatce", ui.grams)
@@ -832,7 +847,7 @@ fun ExploreScreen(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
                                 color = p.acc,
-                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.toggleExpandRegional() }.padding(horizontal = 4.dp)
+                                modifier = Modifier.clickable { vm.toggleExpandRegional() }.padding(horizontal = 4.dp)
                             )
                         }
                     } else {
@@ -856,7 +871,7 @@ fun ExploreScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp,
                                     color = p.acc,
-                                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.toggleExpandRegional() }
+                                    modifier = Modifier.clickable { vm.toggleExpandRegional() }
                                 )
                             }
                         }
@@ -930,9 +945,12 @@ fun ExploreScreen(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Column {
-                        Row(verticalAlignment = Alignment.Bottom) {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            modifier = Modifier.animateContentSize(animationSpec = tween(220, easing = KatoriEasing))
+                        ) {
                             Text(
-                                text = energyFmt.value,
+                                text = primaryEnergyText,
                                 style = TextStyle(
                                     fontFamily = KatoriFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
@@ -948,7 +966,6 @@ fun ExploreScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .padding(bottom = 7.dp)
-                                    .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         vm.toggleKcal()
@@ -956,7 +973,7 @@ fun ExploreScreen(
                                     .padding(horizontal = 5.dp, vertical = 2.dp)
                             ) {
                                 Text(
-                                    text = energyFmt.unit,
+                                    text = primaryEnergyUnit,
                                     fontFamily = KatoriFonts.Manrope,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
@@ -972,7 +989,7 @@ fun ExploreScreen(
                             }
                         }
                         Text(
-                            text = "${altEnergyFmt.value} ${altEnergyFmt.unit}",
+                            text = altEnergyText,
                             style = TextStyle(
                                 fontFamily = KatoriFonts.Manrope,
                                 fontSize = 13.5.sp,
@@ -984,11 +1001,15 @@ fun ExploreScreen(
                     KatoriBowlArc(pPct, cPct, fPct, macroCal > 0.0, modifier = Modifier.padding(bottom = 6.dp))
                 }
 
-                val animExpProt: Float by animateFloatAsState(protG.toFloat(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "expP")
-                val animExpCarb: Float by animateFloatAsState(carbG.toFloat(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "expC")
-                val animExpFat: Float by animateFloatAsState(fatG.toFloat(), spring(dampingRatio = 0.92f, stiffness = 700f), label = "expF")
+                val animExpProt: Float by animateFloatAsState(protG.toFloat().coerceAtLeast(0f), tween(250, easing = KatoriEasing), label = "expP")
+                val animExpCarb: Float by animateFloatAsState(carbG.toFloat().coerceAtLeast(0f), tween(250, easing = KatoriEasing), label = "expC")
+                val animExpFat: Float by animateFloatAsState(fatG.toFloat().coerceAtLeast(0f), tween(250, easing = KatoriEasing), label = "expF")
                 Spacer(Modifier.height(14.dp))
-                MacroHairlineStrip(animExpProt.toDouble(), pPct, animExpCarb.toDouble(), cPct, animExpFat.toDouble(), fPct)
+                MacroHairlineStrip(
+                    animExpProt.toDouble().coerceAtLeast(0.0), pPct,
+                    animExpCarb.toDouble().coerceAtLeast(0.0), cPct,
+                    animExpFat.toDouble().coerceAtLeast(0.0), fPct
+                )
             }
             Spacer(Modifier.height(18.dp))
         }
@@ -1037,7 +1058,6 @@ fun ExploreScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable { vm.openLeaderboardForNutrient(meta.code) }
                                     .padding(horizontal = 20.dp, vertical = 12.dp)
                             ) {
@@ -1318,7 +1338,6 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color.Transparent)
-                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onToggleChapter(ch.id) }
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1379,8 +1398,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                                .clickable { onTapNutrient(meta.code) }
+                            .clickable { onTapNutrient(meta.code) }
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     ) {
                         NutrientMetricRow(
@@ -1457,7 +1475,7 @@ fun NutrientMetricRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(start = (indentDepth.coerceAtMost(3) * 14).dp)
     ) {
         Row(
