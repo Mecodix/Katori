@@ -1522,8 +1522,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         if (_ui.value.isCheckingAppUpdate) return
         _ui.update { it.copy(isCheckingAppUpdate = true) }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
+            val result: Triple<String, String, AppUpdateInfo?> = withContext(Dispatchers.IO) {
+                try {
                     val app = getApplication<Application>()
                     val currentVer = runCatching {
                         app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "1.0.0"
@@ -1537,35 +1537,41 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     try {
                         val code = conn.responseCode
-                        if (code == 404) return@runCatching Triple("NO_RELEASE", currentVer, null as AppUpdateInfo?)
-                        if (code !in 200..299) return@runCatching Triple("HTTP_$code", currentVer, null as AppUpdateInfo?)
-                        val raw = conn.inputStream.bufferedReader().use { it.readText() }
-                        val json = JSONObject(raw)
-                        val tag = json.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
-                        val htmlUrl = json.optString("html_url", "https://github.com/Mecodix/Katori/releases/latest")
-                        val body = json.optString("body", "").trim()
-                        var apkUrl = htmlUrl
-                        val assets = json.optJSONArray("assets")
-                        if (assets != null) {
-                            for (i in 0 until assets.length()) {
-                                val a = assets.optJSONObject(i) ?: continue
-                                val name = a.optString("name", "")
-                                val dl = a.optString("browser_download_url", "")
-                                if (name.endsWith(".apk", ignoreCase = true) && dl.isNotBlank()) {
-                                    apkUrl = dl
-                                    break
+                        when {
+                            code == 404 -> Triple("NO_RELEASE", currentVer, null)
+                            code !in 200..299 -> Triple("HTTP_$code", currentVer, null)
+                            else -> {
+                                val raw = conn.inputStream.bufferedReader().use { it.readText() }
+                                val json = JSONObject(raw)
+                                val tag = json.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
+                                val htmlUrl = json.optString("html_url", "https://github.com/Mecodix/Katori/releases/latest")
+                                val body = json.optString("body", "").trim()
+                                var apkUrl = htmlUrl
+                                val assets = json.optJSONArray("assets")
+                                if (assets != null) {
+                                    for (i in 0 until assets.length()) {
+                                        val a = assets.optJSONObject(i) ?: continue
+                                        val name = a.optString("name", "")
+                                        val dl = a.optString("browser_download_url", "")
+                                        if (name.endsWith(".apk", ignoreCase = true) && dl.isNotBlank()) {
+                                            apkUrl = dl
+                                            break
+                                        }
+                                    }
+                                }
+                                if (tag.isNotBlank() && isNewerSemVer(tag, currentVer)) {
+                                    Triple("UPDATE", currentVer, AppUpdateInfo(tag, apkUrl, body))
+                                } else {
+                                    Triple("UP_TO_DATE", currentVer, null)
                                 }
                             }
-                        }
-                        if (tag.isNotBlank() && isNewerSemVer(tag, currentVer)) {
-                            Triple("UPDATE", currentVer, AppUpdateInfo(tag, apkUrl, body))
-                        } else {
-                            Triple("UP_TO_DATE", currentVer, null as AppUpdateInfo?)
                         }
                     } finally {
                         conn.disconnect()
                     }
-                }.getOrElse { Triple("ERROR", "1.0.0", null as AppUpdateInfo?) }
+                } catch (_: Exception) {
+                    Triple("ERROR", "1.0.0", null)
+                }
             }
             val (status, currentVer, info) = result
             when (status) {
