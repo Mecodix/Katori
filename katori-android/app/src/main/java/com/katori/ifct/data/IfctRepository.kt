@@ -390,6 +390,24 @@ class IfctRepository(private val context: Context) {
     fun loadDriveLastSynced(): String? = prefs.getString("drive_last_synced_v1", null)
     fun saveDriveLastSynced(label: String) = prefs.edit().putString("drive_last_synced_v1", label).apply()
 
+    fun loadLocalBackupFolderUri(): String? = prefs.getString("local_backup_uri_v1", null)
+    fun saveLocalBackupFolderUri(uri: String?) = prefs.edit().putString("local_backup_uri_v1", uri).apply()
+    fun loadLocalBackupFolderName(): String? = prefs.getString("local_backup_name_v1", null)
+    fun saveLocalBackupFolderName(name: String?) = prefs.edit().putString("local_backup_name_v1", name).apply()
+    fun loadLocalBackupLastSaved(): String? = prefs.getString("local_backup_saved_v1", null)
+    fun saveLocalBackupLastSaved(label: String?) = prefs.edit().putString("local_backup_saved_v1", label).apply()
+
+    fun countLoggedDays(): Int = try {
+        val obj = JSONObject(prefs.getString("thali_by_date_v4", "{}") ?: "{}")
+        var count = 0
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val arr = obj.optJSONArray(keys.next())
+            if (arr != null && arr.length() > 0) count++
+        }
+        count
+    } catch (_: Exception) { 0 }
+
     /** Exports complete offline/cloud backup (schemaVersion = 1): all logged days, custom foods & recipes, online cache, targets, and theme. */
     fun exportFullBackupJson(): String {
         val root = JSONObject()

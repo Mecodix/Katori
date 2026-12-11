@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -105,7 +106,10 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Sync
@@ -206,6 +210,17 @@ fun MoreHubScreen(
                     out.write(vm.exportFullBackupJson().toByteArray(Charsets.UTF_8))
                 }
             }
+        }
+    }
+    val pickBackupFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            runCatching {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                hubContext.contentResolver.takePersistableUriPermission(treeUri, flags)
+            }
+            vm.onLocalBackupFolderPicked(treeUri)
         }
     }
     val importBackupLauncher = rememberLauncherForActivityResult(
@@ -562,10 +577,12 @@ fun MoreHubScreen(
                     SlimUtilityRow(
                         title = "Backup & Sync",
                         value = when {
-                            ui.isSyncingDrive -> "Syncing…"
+                            ui.isSavingLocalBackup || ui.isSyncingDrive -> "Saving…"
+                            !ui.localBackupFolderUri.isNullOrBlank() && !ui.localBackupLastSaved.isNullOrBlank() -> "Folder, ${ui.localBackupLastSaved}"
+                            !ui.localBackupFolderUri.isNullOrBlank() -> ui.localBackupFolderName ?: "Auto-Folder"
                             ui.driveAutoBackupEnabled && !ui.driveLastSynced.isNullOrBlank() -> "Drive, ${ui.driveLastSynced}"
                             ui.driveAutoBackupEnabled -> "Drive Auto"
-                            else -> "Local JSON"
+                            else -> "Set up"
                         },
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -754,7 +771,181 @@ fun MoreHubScreen(
                         Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                     }
                 }
+
+                // Creative dotted curved arrow from header pointing to what gets safely packed
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 10.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        androidx.compose.foundation.Canvas(
+                            modifier = Modifier.width(34.dp).height(26.dp)
+                        ) {
+                            val w = size.width
+                            val h = size.height
+                            val dash = PathEffect.dashPathEffect(floatArrayOf(7f, 6f), 0f)
+                            val curve = Path().apply {
+                                moveTo(w * 0.18f, 0f)
+                                cubicTo(w * 0.14f, h * 0.72f, w * 0.45f, h * 0.80f, w * 0.88f, h * 0.78f)
+                            }
+                            drawPath(
+                                path = curve,
+                                color = p.acc.copy(alpha = 0.78f),
+                                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash)
+                            )
+                            val head = Path().apply {
+                                moveTo(w * 0.70f, h * 0.56f)
+                                lineTo(w * 0.92f, h * 0.78f)
+                                lineTo(w * 0.70f, h * 0.96f)
+                            }
+                            drawPath(
+                                path = head,
+                                color = p.acc.copy(alpha = 0.88f),
+                                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "SAFELY PACKED IN EVERY BACKUP",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.9.sp,
+                            color = p.inkDim,
+                            modifier = Modifier.padding(bottom = 1.dp)
+                        )
+                    }
+
+                    val packedItems = listOf(
+                        Triple(Icons.Rounded.Restaurant, "Daily Logs", if (ui.loggedDaysCount == 1) "1 day" else "${ui.loggedDaysCount} days"),
+                        Triple(Icons.Rounded.EditNote, "Custom Foods", "$customOnlyCount saved"),
+                        Triple(Icons.Rounded.MenuBook, "Recipes", "$recipeCount saved"),
+                        Triple(Icons.Rounded.Tune, "Targets & Theme", "Included")
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        packedItems.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                pair.forEach { (icon, title, meta) ->
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(p.tonal2.copy(alpha = 0.65f))
+                                            .border(0.6.dp, p.hairline, RoundedCornerShape(11.dp))
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Icon(icon, null, tint = p.acc, modifier = Modifier.size(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = title,
+                                                fontFamily = KatoriFonts.Manrope,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.5.sp,
+                                                color = p.ink,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = meta,
+                                                fontFamily = KatoriFonts.Manrope,
+                                                fontSize = 10.5.sp,
+                                                color = p.inkDim,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // 1. LOCAL AUTO-BACKUP FOLDER (FIRST — Zero OAuth, instant push)
+                    val localEnabled = !ui.localBackupFolderUri.isNullOrBlank()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.tonal2)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.FolderOpen, null, tint = p.acc, modifier = Modifier.size(15.dp))
+                                Text(
+                                    text = "Local Auto-Backup Folder",
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    color = p.ink
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            val localStatus = when {
+                                ui.isSavingLocalBackup -> "Saving katori_backup.json…"
+                                localEnabled && !ui.localBackupLastSaved.isNullOrBlank() -> "${ui.localBackupFolderName ?: "Folder"}, saved ${ui.localBackupLastSaved}"
+                                localEnabled -> "Auto-saves to ${ui.localBackupFolderName ?: "folder"}"
+                                else -> "Pick a folder for instant auto-save"
+                            }
+                            Text(
+                                text = localStatus,
+                                fontFamily = KatoriFonts.Manrope,
+                                fontSize = 12.5.sp,
+                                color = if (localEnabled) p.good else p.inkDim,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Switch(
+                            checked = localEnabled,
+                            onCheckedChange = { wantOn ->
+                                if (wantOn) pickBackupFolderLauncher.launch(null)
+                                else vm.disableLocalFolderBackup()
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = p.accInk,
+                                checkedTrackColor = p.acc,
+                                uncheckedThumbColor = p.inkDim,
+                                uncheckedTrackColor = p.tonal1,
+                                uncheckedBorderColor = Color.Transparent
+                            )
+                        )
+                    }
+                    if (localEnabled) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            KatoriChip(
+                                backgroundColor = p.tonal2,
+                                onClick = { vm.syncLocalFolderBackup(silent = false) },
+                                modifier = Modifier.weight(1f).height(36.dp)
+                            ) {
+                                Text(if (ui.isSavingLocalBackup) "Saving…" else "Save Now", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.acc)
+                            }
+                            KatoriChip(
+                                backgroundColor = p.tonal2,
+                                onClick = { vm.restoreLocalFolderBackup() },
+                                modifier = Modifier.weight(1f).height(36.dp)
+                            ) {
+                                Text("Restore", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
+                            }
+                            KatoriChip(
+                                backgroundColor = p.tonal2,
+                                onClick = { pickBackupFolderLauncher.launch(null) },
+                                modifier = Modifier.weight(1f).height(36.dp)
+                            ) {
+                                Text("Folder", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
+                            }
+                        }
+                    }
+
+                    // 2. GOOGLE DRIVE AUTO-BACKUP (Cloud Sync)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

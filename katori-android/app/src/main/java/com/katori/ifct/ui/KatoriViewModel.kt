@@ -1,6 +1,7 @@
 package com.katori.ifct.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.katori.ifct.data.GoogleDriveBackupService
+import com.katori.ifct.data.LocalFolderBackupService
 import com.katori.ifct.data.OnlineFoodSearchService
 import java.time.LocalTime
 import kotlinx.coroutines.Job
@@ -125,6 +127,11 @@ data class KatoriUiState(
     val customEditingCode: String? = null,
     val isSearchingOnline: Boolean = false,
     val isLookingUpBarcode: Boolean = false,
+    val localBackupFolderUri: String? = null,
+    val localBackupFolderName: String? = null,
+    val localBackupLastSaved: String? = null,
+    val isSavingLocalBackup: Boolean = false,
+    val loggedDaysCount: Int = 0,
     val driveAutoBackupEnabled: Boolean = false,
     val driveLastSynced: String? = null,
     val isSyncingDrive: Boolean = false,
@@ -245,6 +252,10 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             IfctConstants.activeBodyProfile = bodyProfile
             val themeMode = repo.loadThemeMode()
             val spiceAccent = repo.loadSpiceAccent()
+            val localUri = repo.loadLocalBackupFolderUri()
+            val localName = repo.loadLocalBackupFolderName()
+            val localSaved = repo.loadLocalBackupLastSaved()
+            val loggedDays = repo.countLoggedDays()
             val driveAuto = repo.loadDriveAutoBackupEnabled()
             val driveLast = repo.loadDriveLastSynced()
 
@@ -281,6 +292,10 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 bodyProfile = bodyProfile,
                 themeMode = themeMode,
                 spiceAccent = spiceAccent,
+                localBackupFolderUri = localUri,
+                localBackupFolderName = localName,
+                localBackupLastSaved = localSaved,
+                loggedDaysCount = loggedDays,
                 driveAutoBackupEnabled = driveAuto,
                 driveLastSynced = driveLast
             )
@@ -1490,11 +1505,106 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // --- Local Folder Auto-Backup (SAF, Zero-OAuth) ---
+    fun onLocalBackupFolderPicked(treeUri: Uri) {
+        val uriStr = treeUri.toString()
+        val folderName = LocalFolderBackupService.extractFolderDisplayName(treeUri)
+        repo.saveLocalBackupFolderUri(uriStr)
+        repo.saveLocalBackupFolderName(folderName)
+        _ui.update {
+            it.copy(
+                localBackupFolderUri = uriStr,
+                localBackupFolderName = folderName,
+                loggedDaysCount = repo.countLoggedDays()
+            )
+        }
+        syncLocalFolderBackup(silent = false)
+    }
+
+    fun disableLocalFolderBackup() {
+        repo.saveLocalBackupFolderUri(null)
+        repo.saveLocalBackupFolderName(null)
+        _ui.update { it.copy(localBackupFolderUri = null, localBackupFolderName = null) }
+    }
+
+    fun syncLocalFolderBackup(silent: Boolean = false) {
+        val uriStr = _ui.value.localBackupFolderUri ?: return
+        if (_ui.value.isSavingLocalBackup) return
+        _ui.update { it.copy(isSavingLocalBackup = true) }
+        viewModelScope.launch {
+            val ok = runCatching {
+                LocalFolderBackupService.writeBackup(
+                    getApplication<Application>(),
+                    Uri.parse(uriStr),
+                    repo.exportFullBackupJson()
+                )
+            }.getOrDefault(false)
+            if (ok) {
+                val stamp = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a"))
+                repo.saveLocalBackupLastSaved(stamp)
+                val folder = _ui.value.localBackupFolderName ?: "folder"
+                _ui.update {
+                    it.copy(
+                        isSavingLocalBackup = false,
+                        localBackupLastSaved = stamp,
+                        loggedDaysCount = repo.countLoggedDays(),
+                        snackMessage = if (silent) it.snackMessage else "Backed up to $folder",
+                        snackHasUndo = false
+                    )
+                }
+            } else {
+                _ui.update {
+                    it.copy(
+                        isSavingLocalBackup = false,
+                        snackMessage = if (silent) it.snackMessage else "Couldn't write to backup folder — pick folder again",
+                        snackHasUndo = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun restoreLocalFolderBackup() {
+        val uriStr = _ui.value.localBackupFolderUri ?: return
+        if (_ui.value.isSavingLocalBackup) return
+        _ui.update { it.copy(isSavingLocalBackup = true) }
+        viewModelScope.launch {
+            val raw = runCatching {
+                LocalFolderBackupService.readBackup(getApplication<Application>(), Uri.parse(uriStr))
+            }.getOrNull()
+            if (raw.isNullOrBlank()) {
+                _ui.update {
+                    it.copy(
+                        isSavingLocalBackup = false,
+                        snackMessage = "No katori_backup.json found in that folder",
+                        snackHasUndo = false
+                    )
+                }
+            } else {
+                val ok = importFullBackupJson(raw)
+                _ui.update {
+                    it.copy(
+                        isSavingLocalBackup = false,
+                        loggedDaysCount = repo.countLoggedDays(),
+                        snackMessage = if (ok) "Restored backup from ${_ui.value.localBackupFolderName ?: "folder"}" else "Backup file was invalid",
+                        snackHasUndo = false
+                    )
+                }
+            }
+        }
+    }
+
     private fun scheduleAutoDriveSync() {
-        if (!_ui.value.driveAutoBackupEnabled) return
+        val hasLocal = !_ui.value.localBackupFolderUri.isNullOrBlank()
+        val hasDrive = _ui.value.driveAutoBackupEnabled
+        _ui.update { it.copy(loggedDaysCount = repo.countLoggedDays()) }
+        if (!hasLocal && !hasDrive) return
         autoDriveSyncJob?.cancel()
         autoDriveSyncJob = viewModelScope.launch {
             delay(4000L)
+            if (!_ui.value.localBackupFolderUri.isNullOrBlank()) {
+                syncLocalFolderBackup(silent = true)
+            }
             if (!_ui.value.driveAutoBackupEnabled) return@launch
             runCatching {
                 val req = AuthorizationRequest.builder()
@@ -1706,6 +1816,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun cleanReleaseNotes(raw: String, version: String): String {
+        val byRegex = Regex(""" by @\S+ in https?://\S+""")
+        val inRegex = Regex(""" in https?://\S+""")
         val cleanedLines = raw.lines()
             .map { it.trim() }
             .filter { line ->
@@ -1719,15 +1831,14 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 line.removePrefix("* ")
                     .removePrefix("- ")
                     .replace("**", "")
-                    .replace(Regex(" by @\S+ in https?://\S+"), "")
-                    .replace(Regex(" in https?://\S+"), "")
+                    .replace(byRegex, "")
+                    .replace(inRegex, "")
                     .trim()
             }
             .filter { it.isNotBlank() }
             .take(6)
         return if (cleanedLines.isNotEmpty()) {
-            cleanedLines.joinToString("
-") { "• $it" }
+            cleanedLines.joinToString("\n") { "• $it" }
         } else {
             "Includes the latest improvements, fixes, and polish in Katori v$version."
         }
