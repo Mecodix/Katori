@@ -1984,6 +1984,7 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
     val focusManager = LocalFocusManager.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listState = rememberLazyListState()
+    val haptic = LocalHapticFeedback.current
     val customOnly = remember(ui.customFoods) { ui.customFoods.filter { !it.code.startsWith("REC_") } }
 
     LaunchedEffect(listState.isScrollInProgress) {
