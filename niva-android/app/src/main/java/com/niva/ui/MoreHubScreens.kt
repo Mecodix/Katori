@@ -237,7 +237,6 @@ fun MoreHubScreen(
             }
         }
     }
-    var pendingDriveAction by remember { mutableStateOf("sync") }
     val driveAuthLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { actRes ->
@@ -245,7 +244,7 @@ fun MoreHubScreen(
             val authRes = Identity.getAuthorizationClient(hubContext).getAuthorizationResultFromIntent(actRes.data)
             val tok = authRes.accessToken
             if (!tok.isNullOrBlank()) {
-                when (pendingDriveAction) {
+                when (vm.pendingDriveAction) {
                     "restore" -> vm.restoreBackupFromDrive(tok)
                     "enable" -> vm.enableDriveAutoBackup(tok)
                     else -> vm.syncBackupToDrive(tok, silent = false)
@@ -258,7 +257,7 @@ fun MoreHubScreen(
         }
     }
     val triggerDriveAction: (String) -> Unit = { action ->
-        pendingDriveAction = action
+        vm.pendingDriveAction = action
         runCatching {
             val req = AuthorizationRequest.builder()
                 .setRequestedScopes(listOf(Scope(GoogleDriveBackupService.DRIVE_APPDATA_SCOPE)))
@@ -656,7 +655,7 @@ fun MoreHubScreen(
             },
             text = {
                 Text(
-                    text = "Found a saved backup in ${ui.localBackupFolderName ?: "this folder"} with $existingSummary. Restore it instead of overwriting?",
+                    text = "Found a saved backup in ${ui.pendingExistingBackupSource ?: ui.localBackupFolderName ?: "this location"} with $existingSummary. Restore it instead of overwriting?",
                     fontFamily = NivaFonts.Manrope,
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp,

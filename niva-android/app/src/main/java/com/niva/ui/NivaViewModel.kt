@@ -132,6 +132,7 @@ data class NivaUiState(
     val localBackupLastSaved: String? = null,
     val isSavingLocalBackup: Boolean = false,
     val pendingExistingBackupSummary: String? = null,
+    val pendingExistingBackupSource: String? = null,
     val loggedDaysCount: Int = 0,
     val driveAutoBackupEnabled: Boolean = false,
     val driveLastSynced: String? = null,
@@ -1484,6 +1485,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
 
     private var pendingDriveToken: String? = null
     private var pendingDriveBackupJson: String? = null
+    var pendingDriveAction: String = "enable"
 
     fun enableDriveAutoBackup(accessToken: String) {
         if (_ui.value.isSyncingDrive) return
@@ -1491,17 +1493,18 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val existingRaw = runCatching { GoogleDriveBackupService.downloadBackup(accessToken) }.getOrNull()
             val summary = if (!existingRaw.isNullOrBlank()) summarizeBackupJson(existingRaw) else null
-            if (summary != null && repo.countLoggedDays() == 0 && _ui.value.customFoods.isEmpty()) {
+            if (summary != null) {
                 pendingDriveToken = accessToken
                 pendingDriveBackupJson = existingRaw
+                repo.saveDriveAutoBackupEnabled(true)
                 _ui.update {
                     it.copy(
                         isSyncingDrive = false,
                         driveAutoBackupEnabled = true,
-                        pendingExistingBackupSummary = summary
+                        pendingExistingBackupSummary = summary,
+                        pendingExistingBackupSource = "Google Drive"
                     )
                 }
-                repo.saveDriveAutoBackupEnabled(true)
             } else {
                 _ui.update { it.copy(isSyncingDrive = false) }
                 syncBackupToDrive(accessToken, silent = false)
@@ -1561,7 +1564,8 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
                     _ui.update {
                         it.copy(
                             isSavingLocalBackup = false,
-                            pendingExistingBackupSummary = summary
+                            pendingExistingBackupSummary = summary,
+                            pendingExistingBackupSource = folderName
                         )
                     }
                     return@launch
@@ -1578,7 +1582,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         pendingDriveBackupJson = null
         pendingDriveToken = null
         pendingExistingBackupJson = null
-        _ui.update { it.copy(pendingExistingBackupSummary = null) }
+        _ui.update { it.copy(pendingExistingBackupSummary = null, pendingExistingBackupSource = null) }
         if (!driveRaw.isNullOrBlank()) {
             val ok = importFullBackupJson(driveRaw)
             val stamp = formatSyncTimestamp()
@@ -1613,7 +1617,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         pendingDriveBackupJson = null
         pendingDriveToken = null
         pendingExistingBackupJson = null
-        _ui.update { it.copy(pendingExistingBackupSummary = null) }
+        _ui.update { it.copy(pendingExistingBackupSummary = null, pendingExistingBackupSource = null) }
         if (!tok.isNullOrBlank()) syncBackupToDrive(tok, silent = false)
         else syncLocalFolderBackup(silent = false)
     }
@@ -1622,7 +1626,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         pendingDriveBackupJson = null
         pendingDriveToken = null
         pendingExistingBackupJson = null
-        _ui.update { it.copy(pendingExistingBackupSummary = null) }
+        _ui.update { it.copy(pendingExistingBackupSummary = null, pendingExistingBackupSource = null) }
     }
 
     private fun summarizeBackupJson(raw: String): String? = runCatching {
@@ -1640,7 +1644,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         val customCnt = obj.optJSONArray("customFoods")?.length() ?: 0
-        if (days == 0 && customCnt == 0) return@runCatching null
+        if (days == 0 && customCnt == 0) return@runCatching "saved targets and theme"
         val parts = buildList {
             if (days > 0) add(if (days == 1) "1 logged day" else "$days logged days")
             if (customCnt > 0) add(if (customCnt == 1) "1 custom food/recipe" else "$customCnt custom foods & recipes")
