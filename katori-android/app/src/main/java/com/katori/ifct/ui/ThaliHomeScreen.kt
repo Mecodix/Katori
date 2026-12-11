@@ -190,11 +190,13 @@ fun ThaliHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable {
                             focusManager.clearFocus()
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             vm.openSubRoute(SubRoute.THALI_DETAIL)
-                        },
+                        }
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {

@@ -170,7 +170,12 @@ data class KatoriUiState(
 
 class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = IfctRepository(app)
-    private val _ui = MutableStateFlow(KatoriUiState())
+    private val _ui = MutableStateFlow(
+        KatoriUiState(
+            themeMode = repo.loadThemeMode(),
+            spiceAccent = repo.loadSpiceAccent()
+        )
+    )
     val ui: StateFlow<KatoriUiState> = _ui.asStateFlow()
 
     private var lastRemoved: Triple<Int, ThaliEntry, String>? = null
@@ -1295,6 +1300,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
         }
+        triggerLocalSearch()
     }
 
     fun addCustomFood(
@@ -1360,6 +1366,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
         }
+        triggerLocalSearch()
     }
 
     fun deleteCustomFood(code: String) {
@@ -1383,6 +1390,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
         }
+        triggerLocalSearch()
     }
 
     // --- Google Drive AppDataFolder Auto-Backup ---
@@ -1641,7 +1649,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         localSearchJob = viewModelScope.launch {
-            val dbHits = repo.searchCatalog(query, src, diet, limit = 160)
+            val dbHits = repo.searchCatalog(query, src, diet, limit = 350)
             val combined = if (src == "all") {
                 sequence {
                     yieldAll(custom)

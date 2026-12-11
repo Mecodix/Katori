@@ -179,7 +179,7 @@ class KatoriCatalogDb(private val context: Context) {
         query: String,
         sourceFilter: String,
         dietFilter: String,
-        limit: Int = 180
+        limit: Int = 350
     ): List<FoodItem> {
         val dbSource = when (sourceFilter) {
             "offline" -> "ifct"
@@ -193,81 +193,111 @@ class KatoriCatalogDb(private val context: Context) {
             val db = ensureOpen()
             if (trimmed.isEmpty()) {
                 val sql = if (dbSource != null) {
-                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE source = ? LIMIT ?"
+                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE source = ? ORDER BY LENGTH(name) ASC"
                 } else {
-                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE source IN ('ifct','indb') LIMIT ?"
+                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE source IN ('ifct','indb') ORDER BY CASE source WHEN 'ifct' THEN 0 ELSE 1 END, LENGTH(name) ASC"
                 }
-                val args = if (dbSource != null) arrayOf(dbSource, limit.toString()) else arrayOf(limit.toString())
+                val args = if (dbSource != null) arrayOf(dbSource) else null
                 val out = ArrayList<FoodItem>(limit.coerceAtMost(80))
                 db.rawQuery(sql, args).use { c ->
-                    while (c.moveToNext()) {
-                        val f = cursorToFood(c)
-                        if (IfctMath.matchesDietFilter(f.tags, dietFilter)) out.add(f)
+                    while (c.moveToNext() && out.size < limit) {
+                        if (IfctMath.matchesDietFilter(c.getString(6), dietFilter)) {
+                            out.add(cursorToFood(c))
+                        }
                     }
                 }
                 return out
             }
 
-            val tokens = trimmed.lowercase(Locale.US)
-                .split(Regex("[^a-z0-9]+"))
-                .filter { it.isNotBlank() }
+            val tokenGroups = IfctMath.expandQueryTokensForFts(trimmed)
+            val results = ArrayList<FoodItem>(limit.coerceAtMost(200))
+            val seenCodes = HashSet<String>(limit.coerceAtMost(200))
 
-            val results = ArrayList<FoodItem>(limit.coerceAtMost(120))
-            if (tokens.isNotEmpty()) {
-                val ftsMatch = tokens.joinToString(" ") { "$it*" }
-                val ftsSql = if (dbSource != null) {
+            fun formatFtsTerm(term: String): String? {
+                val clean = term.replace(Regex("[^a-z0-9 ]+"), " ").trim().replace(Regex("\\s+"), " ")
+                if (clean.isBlank()) return null
+                return if (' ' in clean) "\"$clean\"" else "$clean*"
+            }
+
+            fun runFtsIntersect(matchClauses: List<String>, targetCap: Int) {
+                if (matchClauses.isEmpty()) return
+                val subQuery = matchClauses.joinToString(" INTERSECT ") {
+                    "SELECT code FROM foods_fts WHERE foods_fts MATCH ?"
+                }
+                val sql = if (dbSource != null) {
                     """
                     SELECT f.code, f.name, f.scientific_name, f.local_names, f.group_name, f.regions, f.tags, f.default_grams, f.values_json, f.errors_json
-                    FROM foods_fts fts
-                    JOIN foods f ON f.code = fts.code
-                    WHERE foods_fts MATCH ? AND f.source = ?
-                    LIMIT ?
+                    FROM foods f
+                    WHERE f.source = ? AND f.code IN ($subQuery)
+                    ORDER BY LENGTH(f.name) ASC
                     """.trimIndent()
                 } else {
                     """
                     SELECT f.code, f.name, f.scientific_name, f.local_names, f.group_name, f.regions, f.tags, f.default_grams, f.values_json, f.errors_json
-                    FROM foods_fts fts
-                    JOIN foods f ON f.code = fts.code
-                    WHERE foods_fts MATCH ?
-                    LIMIT ?
+                    FROM foods f
+                    WHERE f.code IN ($subQuery)
+                    ORDER BY CASE f.source WHEN 'ifct' THEN 0 WHEN 'indb' THEN 1 ELSE 2 END, LENGTH(f.name) ASC
                     """.trimIndent()
                 }
-                val ftsArgs = if (dbSource != null) {
-                    arrayOf(ftsMatch, dbSource, (limit * 2).toString())
+                val args = if (dbSource != null) {
+                    (listOf(dbSource) + matchClauses).toTypedArray()
                 } else {
-                    arrayOf(ftsMatch, (limit * 2).toString())
+                    matchClauses.toTypedArray()
                 }
                 try {
-                    db.rawQuery(ftsSql, ftsArgs).use { c ->
-                        while (c.moveToNext() && results.size < limit) {
-                            val f = cursorToFood(c)
-                            if (IfctMath.matchesDietFilter(f.tags, dietFilter)) {
-                                results.add(f)
+                    db.rawQuery(sql, args).use { c ->
+                        while (c.moveToNext() && results.size < targetCap) {
+                            val code = c.getString(0)
+                            if (code in seenCodes) continue
+                            if (IfctMath.matchesDietFilter(c.getString(6), dietFilter)) {
+                                seenCodes.add(code)
+                                results.add(cursorToFood(c))
                             }
                         }
                     }
                 } catch (_: Exception) {
-                    // Fall through to LIKE fallback below if FTS query syntax ever fails
+                    // Fall through to LIKE / fuzzy fallback if FTS syntax fails
                 }
+            }
+
+            if (tokenGroups.isNotEmpty()) {
+                val clauses = tokenGroups.mapNotNull { group ->
+                    val terms = group.mapNotNull { formatFtsTerm(it) }.distinct()
+                    if (terms.isEmpty()) null else terms.joinToString(" OR ")
+                }
+                runFtsIntersect(clauses, limit)
+            }
+
+            // Typo-tolerance candidate rescue: if exact/synonym FTS returned < 5 hits on a 4+ char token,
+            // fetch 2-char prefix candidates so IfctMath's Stage-2 1-edit fuzzy matcher can rescue typos (e.g. "paner", "chiken")
+            val rawTokens = IfctMath.parseSearchTokens(trimmed)
+            if (results.size < 5 && rawTokens.any { it.length >= 4 }) {
+                val prefixClauses = rawTokens.mapNotNull { t ->
+                    val pfx = t.take(if (t.length >= 5) 3 else 2)
+                    formatFtsTerm(pfx)
+                }
+                runFtsIntersect(prefixClauses, limit)
             }
 
             if (results.isEmpty()) {
                 val likeArg = "%${trimmed.lowercase(Locale.US)}%"
                 val likeSql = if (dbSource != null) {
-                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE source = ? AND (LOWER(name) LIKE ? OR LOWER(local_names) LIKE ?) LIMIT ?"
+                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE source = ? AND (LOWER(name) LIKE ? OR LOWER(local_names) LIKE ?) ORDER BY LENGTH(name) ASC"
                 } else {
-                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE LOWER(name) LIKE ? OR LOWER(local_names) LIKE ? LIMIT ?"
+                    "SELECT code, name, scientific_name, local_names, group_name, regions, tags, default_grams, values_json, errors_json FROM foods WHERE LOWER(name) LIKE ? OR LOWER(local_names) LIKE ? ORDER BY CASE source WHEN 'ifct' THEN 0 WHEN 'indb' THEN 1 ELSE 2 END, LENGTH(name) ASC"
                 }
                 val likeArgs = if (dbSource != null) {
-                    arrayOf(dbSource, likeArg, likeArg, limit.toString())
+                    arrayOf(dbSource, likeArg, likeArg)
                 } else {
-                    arrayOf(likeArg, likeArg, limit.toString())
+                    arrayOf(likeArg, likeArg)
                 }
                 db.rawQuery(likeSql, likeArgs).use { c ->
                     while (c.moveToNext() && results.size < limit) {
-                        val f = cursorToFood(c)
-                        if (IfctMath.matchesDietFilter(f.tags, dietFilter)) {
-                            results.add(f)
+                        val code = c.getString(0)
+                        if (code in seenCodes) continue
+                        if (IfctMath.matchesDietFilter(c.getString(6), dietFilter)) {
+                            seenCodes.add(code)
+                            results.add(cursorToFood(c))
                         }
                     }
                 }

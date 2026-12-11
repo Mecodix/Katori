@@ -121,9 +121,9 @@ fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
         )
         "light" -> KatoriPalette(
             isDark = false, bg = Color(0xFFF4EFE6), tonal1 = Color(0xFFFFFDFA), tonal2 = Color(0xFFEBE4D7),
-            tonalHover = Color(0xFFE1D8C8), hairline = Color(0x1A1A1511),
+            tonalHover = Color(0xFFE1D8C8), hairline = Color(0x131A1511),
             ink = Color(0xFF161310), inkSub = Color(0xFF3F3831), inkDim = Color(0xFF635B53),
-            track = Color(0x15161310), sep = Color(0x14161310),
+            track = Color(0x12161310), sep = Color(0x0A161310),
             acc = accPair.first, accBg = accPair.second, accInk = accPair.third,
             good = Color(0xFF287D55), warn = Color(0xFFB57214), danger = Color(0xFFC93E36),
             mProt = Color(0xFF3A8261), mCarb = Color(0xFF5968A8), mFat = Color(0xFFA8654C)

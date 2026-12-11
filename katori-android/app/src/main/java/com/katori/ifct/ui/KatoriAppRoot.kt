@@ -438,13 +438,14 @@ fun KatoriAppRoot(
                                     .fillMaxWidth()
                                     .height(44.dp)
                                     .shadow(
-                                        elevation = 6.dp,
+                                        elevation = if (p.isDark) 6.dp else 8.dp,
                                         shape = capsuleShape,
-                                        ambientColor = Color.Black.copy(alpha = 0.45f),
-                                        spotColor = Color.Black.copy(alpha = 0.45f)
+                                        ambientColor = Color.Black.copy(alpha = if (p.isDark) 0.45f else 0.14f),
+                                        spotColor = Color.Black.copy(alpha = if (p.isDark) 0.45f else 0.14f)
                                     )
                                     .clip(capsuleShape)
-                                    .background(Color(0xFF1E1D1B))
+                                    .background(if (p.isDark) Color(0xFF1E1D1B) else p.tonal1)
+                                    .border(0.75.dp, p.hairline, capsuleShape)
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -460,7 +461,7 @@ fun KatoriAppRoot(
                                     fontFamily = KatoriFonts.Manrope,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 14.sp,
-                                    color = Color(0xFFF5F2EB),
+                                    color = if (p.isDark) Color(0xFFF5F2EB) else p.ink,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)

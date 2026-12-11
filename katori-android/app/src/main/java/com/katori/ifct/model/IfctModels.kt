@@ -552,6 +552,17 @@ object IfctMath {
         return out
     }
 
+    /** Expands a user search query into per-token FTS4 synonym groups (stems + Indian/USDA aliases). */
+    fun expandQueryTokensForFts(query: String): List<List<String>> {
+        val tokens = parseSearchTokens(query)
+        return tokens.map { t ->
+            expandTokenVariants(t)
+                .map { it.first.trim().lowercase(Locale.US) }
+                .filter { it.isNotBlank() }
+                .distinct()
+        }.filter { it.isNotEmpty() }
+    }
+
     /** Fast Damerau-Levenshtein distance <= 1 check (handles 1 typo: insert, delete, substitute, or transpose). */
     private fun isWithinOneEdit(a: String, b: String): Boolean {
         val la = a.length; val lb = b.length
@@ -663,7 +674,7 @@ object IfctMath {
                     pos = bestPos + 1
                 }
                 if (inOrder) score += 35
-                if (food.code.startsWith("U") || food.code.startsWith("REC_")) score += 20
+                if (food.code.startsWith("USR_") || food.code.startsWith("REC_")) score += 20
                 score -= (nameL.length / 4).coerceAtMost(45)
                 exactHits.add(food to score.coerceAtLeast(10))
                 continue
