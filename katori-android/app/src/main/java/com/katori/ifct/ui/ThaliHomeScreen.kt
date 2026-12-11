@@ -339,6 +339,7 @@ fun ThaliHomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     focusManager.clearFocus()
                                     vm.toggleGapsExpanded()
@@ -965,6 +966,7 @@ private fun ThaliLedgerRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable(onClick = onOpenExplore)
                     .padding(end = 12.dp)
             ) {
@@ -1084,6 +1086,7 @@ private fun CloseYourGapsInlineContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onInspectFood(sug) }
                         .padding(vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,

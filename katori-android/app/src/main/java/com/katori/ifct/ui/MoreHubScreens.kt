@@ -986,6 +986,7 @@ private fun SlimUtilityRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -2192,7 +2193,8 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { populateFromFood(item, asEdit = true) }
+                                .clip(RoundedCornerShape(14.dp))
+                    .clickable { populateFromFood(item, asEdit = true) }
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 13.dp),
@@ -2478,7 +2480,8 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { openGroup = if (isOpen) null else groupTitle }
+                                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { openGroup = if (isOpen) null else groupTitle }
                                     .padding(vertical = 15.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -3356,7 +3359,8 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp)
-                                        .clickable { rdaMenuOpen = true },
+                                        .clip(RoundedCornerShape(14.dp))
+                    .clickable { rdaMenuOpen = true },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -3430,7 +3434,8 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(50.dp)
-                                        .clickable { showOverride = !showOverride },
+                                        .clip(RoundedCornerShape(14.dp))
+                    .clickable { showOverride = !showOverride },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -3522,7 +3527,8 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp)
-                                    .clickable { rdaMenuOpen = true },
+                                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { rdaMenuOpen = true },
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

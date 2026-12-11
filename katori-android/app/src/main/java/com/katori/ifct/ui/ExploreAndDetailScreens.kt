@@ -269,7 +269,8 @@ fun ThaliDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { insightsExpanded = !insightsExpanded }
+                            .clip(RoundedCornerShape(14.dp))
+                        .clickable { insightsExpanded = !insightsExpanded }
                             .padding(vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -831,7 +832,7 @@ fun ExploreScreen(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.5.sp,
                                 color = p.acc,
-                                modifier = Modifier.clickable { vm.toggleExpandRegional() }.padding(horizontal = 4.dp)
+                                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.toggleExpandRegional() }.padding(horizontal = 4.dp)
                             )
                         }
                     } else {
@@ -855,7 +856,7 @@ fun ExploreScreen(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.5.sp,
                                     color = p.acc,
-                                    modifier = Modifier.clickable { vm.toggleExpandRegional() }
+                                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.toggleExpandRegional() }
                                 )
                             }
                         }
@@ -1036,6 +1037,7 @@ fun ExploreScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable { vm.openLeaderboardForNutrient(meta.code) }
                                     .padding(horizontal = 20.dp, vertical = 12.dp)
                             ) {
@@ -1048,9 +1050,7 @@ fun ExploreScreen(
                                     onClick = null
                                 )
                             }
-                            if (idx < standouts.lastIndex) {
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = p.sep)
-                            }
+
                         }
                     }
                 }
@@ -1318,6 +1318,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color.Transparent)
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onToggleChapter(ch.id) }
                         .padding(horizontal = 20.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1378,7 +1379,8 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onTapNutrient(meta.code) }
+                            .clip(RoundedCornerShape(14.dp))
+                                .clickable { onTapNutrient(meta.code) }
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     ) {
                         NutrientMetricRow(
@@ -1399,11 +1401,13 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                             expandedContent(meta)
                         }
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        thickness = if (isLast) 1.dp else 0.5.dp,
-                        color = if (isLast) p.hairline else p.sep.copy(alpha = 0.55f)
-                    )
+                    if (isLast) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            thickness = 1.dp,
+                            color = p.hairline
+                        )
+                    }
                 }
             }
         }
@@ -1453,7 +1457,7 @@ fun NutrientMetricRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick) else Modifier)
             .padding(start = (indentDepth.coerceAtMost(3) * 14).dp)
     ) {
         Row(

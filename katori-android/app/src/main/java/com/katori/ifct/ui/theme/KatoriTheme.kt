@@ -25,7 +25,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -207,6 +211,7 @@ private val KatoriTypography = Typography(
     labelMedium = TextStyle(fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold)
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KatoriTheme(
     mode: String = "dimmed",
@@ -227,7 +232,20 @@ fun KatoriTheme(
             surface = palette.tonal1, onSurface = palette.ink
         )
     }
-    CompositionLocalProvider(LocalKatoriPalette provides palette) {
+    val rippleConfig = remember(palette.isDark, palette.ink) {
+        RippleConfiguration(
+            color = palette.ink,
+            rippleAlpha = if (palette.isDark) {
+                RippleAlpha(draggedAlpha = 0.12f, focusedAlpha = 0.09f, hoveredAlpha = 0.06f, pressedAlpha = 0.10f)
+            } else {
+                RippleAlpha(draggedAlpha = 0.08f, focusedAlpha = 0.06f, hoveredAlpha = 0.04f, pressedAlpha = 0.07f)
+            }
+        )
+    }
+    CompositionLocalProvider(
+        LocalKatoriPalette provides palette,
+        LocalRippleConfiguration provides rippleConfig
+    ) {
         MaterialTheme(colorScheme = colorScheme, typography = KatoriTypography, content = content)
     }
 }
