@@ -100,6 +100,8 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Share
@@ -1114,22 +1116,101 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             .fillMaxSize()
             .background(p.bg)
     ) {
-        // Slim Borderless Sticky Top Bar for Top Foods
-        Column(
+        // Centered Editorial Top Bar (← | TOP FOODS | Filter with active dot)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(p.bg)
                 .statusBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
         ) {
-            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
-                SubRouteHeader(
-                    title = "Top Foods",
-                    subtitle = null,
-                    onBack = {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(p.tonal1)
+                    .border(0.75.dp, p.hairline, CircleShape)
+                    .clickable {
                         focusManager.clearFocus()
                         vm.navigateBack()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.ArrowBack, "Back", tint = p.ink, modifier = Modifier.size(18.dp))
+            }
+
+            Text(
+                text = "TOP FOODS",
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                letterSpacing = 2.1.sp,
+                color = p.inkDim,
+                modifier = Modifier.align(Alignment.Center)
+            )
+
+            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(p.tonal1)
+                        .border(0.75.dp, p.hairline, CircleShape)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showDietMenu = true
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = "Diet filter",
+                        tint = if (ui.leaderDiet != "all") p.acc else p.inkSub,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+                if (ui.leaderDiet != "all") {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(p.bg)
+                            .padding(1.5.dp)
+                            .clip(CircleShape)
+                            .background(p.acc)
+                    )
+                }
+                DropdownMenu(
+                    expanded = showDietMenu,
+                    onDismissRequest = { showDietMenu = false },
+                    containerColor = p.tonal2,
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    listOf("all" to "All Diets", "veg" to "Veg", "egg" to "Egg", "fish" to "Fish", "nonveg" to "Meat").forEach { (d, label) ->
+                        val selected = ui.leaderDiet == d
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = label,
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                    color = if (selected) p.acc else p.ink
+                                )
+                            },
+                            trailingIcon = if (selected) {
+                                { Icon(Icons.Rounded.Check, null, tint = p.acc, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setLeaderDiet(d)
+                                showDietMenu = false
+                            }
+                        )
                     }
-                )
+                }
             }
         }
 
@@ -1137,41 +1218,109 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             LazyColumn(
                 state = lbListState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 10.dp, bottom = navBottom + 36.dp)
+                contentPadding = PaddingValues(top = 18.dp, bottom = navBottom + 36.dp)
             ) {
 
-        // Custom Editorial Nutrient Hero ("Protein" in Newsreader serif) + Clean Search Bar
+        // Editorial Serif Headline + Flip Pill + Color-Coded Nutrient Chips + Expandable 209-Nutrient Search
         item(key = "lb_search") {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            val dietLabel = when (ui.leaderDiet) {
+                "veg" -> "Veg"
+                "egg" -> "Egg"
+                "fish" -> "Fish"
+                "nonveg" -> "Meat"
+                else -> "All diets"
+            }
+            val colorPicks = listOf(
+                Triple("protcnt", "Protein", p.mProt),
+                Triple("fibtg", "Fiber", p.good),
+                Triple("fe", "Iron", p.acc),
+                Triple("ca", "Calcium", p.mCarb),
+                Triple("vitc", "Vit C", p.warn),
+                Triple("zn", "Zinc", p.mFat),
+                Triple("vitb12", "Vit B12", p.mCarb),
+                Triple("k", "Potassium", p.good)
+            )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Hero Headline + per 100g flip pill
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Text(
-                        text = commonName,
-                        fontFamily = KatoriFonts.Signature,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 30.sp,
-                        lineHeight = 34.sp,
-                        color = p.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 10.dp)
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                nutSearchActive = !nutSearchActive
+                            }
+                    ) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "Top ",
+                                fontFamily = KatoriFonts.Signature,
+                                fontWeight = FontWeight.Normal,
+                                fontSize = 31.sp,
+                                lineHeight = 34.sp,
+                                color = p.ink
+                            )
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    text = commonName,
+                                    fontFamily = KatoriFonts.Signature,
+                                    fontWeight = FontWeight.Normal,
+                                    fontStyle = FontStyle.Italic,
+                                    fontSize = 31.sp,
+                                    lineHeight = 34.sp,
+                                    color = p.acc,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                ) {
+                                    val w = size.width.coerceAtMost(140.dp.toPx())
+                                    val path = Path().apply {
+                                        moveTo(0f, size.height * 0.85f)
+                                        quadraticTo(w * 0.48f, 0f, w, size.height * 0.72f)
+                                    }
+                                    drawPath(
+                                        path = path,
+                                        color = p.acc,
+                                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "rich foods",
+                            fontFamily = KatoriFonts.Signature,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 31.sp,
+                            lineHeight = 34.sp,
+                            color = p.ink
+                        )
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
-                            .padding(bottom = 2.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .padding(bottom = 4.dp)
+                            .clip(RoundedCornerShape(50))
                             .background(p.tonal1)
-                            .border(0.75.dp, p.hairline, RoundedCornerShape(10.dp))
+                            .border(0.75.dp, p.hairline, RoundedCornerShape(50))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.setLeaderBasis(if (ui.leaderBasis == "100g") "100kcal" else "100g")
                             }
-                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                            .padding(horizontal = 13.dp, vertical = 8.dp)
                     ) {
                         AnimatedContent(
                             targetState = if (ui.leaderBasis == "100g") "per 100g" else "per 100 kcal",
@@ -1179,10 +1328,13 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         ) { basisLabel ->
                             Text(
                                 text = basisLabel,
-                                fontFamily = KatoriFonts.Manrope,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = p.ink,
+                                style = TextStyle(
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = p.ink
+                                ),
                                 maxLines = 1
                             )
                         }
@@ -1190,106 +1342,141 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             imageVector = Icons.Rounded.SwapHoriz,
                             contentDescription = "Switch per 100g / per 100 kcal",
                             tint = p.acc,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(p.tonal1)
-                        .padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.Search, "Search nutrient", tint = if (nutSearchActive) p.acc else p.inkDim, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (nutQuery.isEmpty()) {
-                            Text(
-                                text = "Search ${ui.db?.nutrients?.size ?: 209} nutrients…",
-                                fontFamily = KatoriFonts.Manrope,
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 14.sp,
-                                color = p.inkDim,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        BasicTextField(
-                            value = nutQuery,
-                            onValueChange = {
-                                nutQuery = it
-                                nutSearchActive = true
-                            },
-                            singleLine = true,
-                            cursorBrush = SolidColor(p.acc),
-                            textStyle = TextStyle(
-                                fontFamily = KatoriFonts.Manrope,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                color = p.ink
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged { if (it.isFocused) nutSearchActive = true }
-                        )
-                    }
 
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .clickable { showDietMenu = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Diet filter",
-                                tint = if (ui.leaderDiet != "all") p.acc else p.inkDim,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showDietMenu,
-                            onDismissRequest = { showDietMenu = false },
-                            containerColor = p.tonal2,
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            listOf("all" to "All Diets", "veg" to "Veg", "egg" to "Egg", "fish" to "Fish", "nonveg" to "Meat").forEach { (d, label) ->
-                                val selected = ui.leaderDiet == d
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = label,
-                                            fontFamily = KatoriFonts.Manrope,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 14.sp,
-                                            color = if (selected) p.acc else p.ink
-                                        )
-                                    },
-                                    trailingIcon = if (selected) {
-                                        { Icon(Icons.Rounded.Check, null, tint = p.acc, modifier = Modifier.size(16.dp)) }
-                                    } else null,
-                                    onClick = {
-                                        vm.setLeaderDiet(d)
-                                        showDietMenu = false
+                Spacer(Modifier.height(18.dp))
+
+                // Always-visible Color-Coded Nutrient Pills + "All 209" Search Trigger (with Right-Edge Fade)
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 20.dp, end = 34.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        colorPicks.forEach { (code, label, dotColor) ->
+                            val active = ui.leaderNutrient == code
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (active) p.accBg else p.tonal1)
+                                    .border(
+                                        width = if (active) 1.dp else 0.75.dp,
+                                        color = if (active) p.acc.copy(alpha = 0.55f) else p.hairline,
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        vm.setLeaderNutrient(code)
+                                        nutSearchActive = false
+                                        nutQuery = ""
+                                        focusManager.clearFocus()
                                     }
+                                    .padding(horizontal = 13.dp, vertical = 8.dp)
+                            ) {
+                                Box(Modifier.size(6.5.dp).clip(CircleShape).background(dotColor))
+                                Text(
+                                    text = label,
+                                    fontFamily = KatoriFonts.Manrope,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                    color = if (active) p.ink else p.inkDim
                                 )
                             }
                         }
-                    }
 
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = nutQuery.isNotEmpty(),
-                        enter = fadeIn(tween(180, easing = KatoriEasing)) + expandHorizontally(tween(200, easing = KatoriEasing)) + scaleIn(initialScale = 0.72f, animationSpec = tween(200, easing = KatoriEasing)),
-                        exit = fadeOut(tween(130)) + shrinkHorizontally(tween(180, easing = KatoriEasing)) + scaleOut(targetScale = 0.72f, animationSpec = tween(150))
+                        // "Search 209" pill to browse all 209 nutrients
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(if (nutSearchActive) p.accBg else p.tonal1)
+                                .border(
+                                    width = if (nutSearchActive) 1.dp else 0.75.dp,
+                                    color = if (nutSearchActive) p.acc.copy(alpha = 0.55f) else p.hairline,
+                                    shape = RoundedCornerShape(50)
+                                )
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    nutSearchActive = !nutSearchActive
+                                }
+                                .padding(horizontal = 13.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Search, "All nutrients", tint = if (nutSearchActive) p.acc else p.inkDim, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = "All ${ui.db?.nutrients?.size ?: 209}",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                color = if (nutSearchActive) p.ink else p.inkDim
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(34.dp)
+                            .height(36.dp)
+                            .background(Brush.horizontalGradient(listOf(Color.Transparent, p.bg)))
+                    )
+                }
+
+                // Expandable 209-Nutrient Search Drawer (revealed cleanly on tap)
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = nutSearchActive,
+                    enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
+                    exit = fadeOut(tween(130)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = 12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.width(4.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(p.tonal1)
+                                .border(0.75.dp, p.hairline, RoundedCornerShape(50))
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Search, "Search nutrient", tint = p.acc, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                                if (nutQuery.isEmpty()) {
+                                    Text(
+                                        text = "Search ${ui.db?.nutrients?.size ?: 209} nutrients…",
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontSize = 14.sp,
+                                        color = p.inkDim,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = nutQuery,
+                                    onValueChange = { nutQuery = it },
+                                    singleLine = true,
+                                    cursorBrush = SolidColor(p.acc),
+                                    textStyle = TextStyle(
+                                        fontFamily = KatoriFonts.Manrope,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 14.sp,
+                                        color = p.ink
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(28.dp)
@@ -1304,50 +1491,15 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Icon(Icons.Rounded.Close, "Close", tint = p.inkSub, modifier = Modifier.size(16.dp))
                             }
                         }
-                    }
-                }
 
-                // Smooth AnimatedVisibility reveal for quick picks / live nutrient matches!
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = nutSearchActive,
-                    enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = FastOutSlowInEasing)),
-                    exit = fadeOut(tween(130)) + shrinkVertically(tween(180, easing = FastOutSlowInEasing))
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        if (nutQuery.isBlank()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                quickNutrients.forEach { (code, label) ->
-                                    val active = ui.leaderNutrient == code
-                                    KatoriChip(
-                                        active = active,
-                                        onClick = {
-                                            vm.setLeaderNutrient(code)
-                                            nutSearchActive = false
-                                            focusManager.clearFocus()
-                                        },
-                                        modifier = Modifier.height(30.dp)
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            fontFamily = KatoriFonts.Manrope,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.5.sp,
-                                            color = if (active) p.accInk else p.inkSub,
-                                            modifier = Modifier.padding(horizontal = 11.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
+                        if (nutQuery.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .background(p.tonal1)
-                                    .border(0.75.dp, p.hairline, RoundedCornerShape(12.dp))
+                                    .border(0.75.dp, p.hairline, RoundedCornerShape(14.dp))
                             ) {
                                 if (matchedNutrients.isEmpty()) {
                                     Text(
@@ -1394,8 +1546,46 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         }
                     }
                 }
+
+                Spacer(Modifier.height(16.dp))
+
+                // Clean Metadata Strip + Hairline Divider
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (ui.leaderDiet == "all") "${ranked.size} foods" else "${ranked.size} foods, $dietLabel",
+                        style = TextStyle(
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            fontFeatureSettings = "tnum",
+                            color = p.inkDim
+                        )
+                    )
+                    Text(
+                        text = if (ui.leaderBasis == "100g") "Ranked per 100g" else "Ranked per 100 kcal",
+                        style = TextStyle(
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            fontFeatureSettings = "tnum",
+                            color = p.inkDim
+                        )
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                    thickness = 0.75.dp,
+                    color = p.sep
+                )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(4.dp))
         }
 
         if (usingUsdaFallback) {
