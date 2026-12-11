@@ -51,6 +51,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.toRect
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -160,27 +163,25 @@ fun buildKatoriPalette(mode: String, accent: String): KatoriPalette {
 val KatoriEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * Soft, unbounded radial glow wave originating from the exact tap point.
- * Feathers smoothly to 0% alpha with no rectangular or rounded-pill edges,
- * so flat editorial rows feel responsive without ever clipping text or drawing boxes.
+ * Crisp editorial tactile press feedback (iOS / Things 3 / Linear style):
+ * Gently dims opacity (1f -> 0.62f) and depresses scale (1f -> 0.985f) while pressed,
+ * with zero grey boxes, zero rectangles, and zero foggy clouds on OLED or Linen backgrounds.
  */
-private data class KatoriWaveIndication(
-    private val color: Color,
-    private val maxAlpha: Float
-) : IndicationNodeFactory {
+private object KatoriTactileIndication : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
-        KatoriWaveNode(interactionSource, color, maxAlpha)
+        KatoriTactileNode(interactionSource)
+
+    override fun hashCode(): Int = 1097
+    override fun equals(other: Any?): Boolean = other === this
 }
 
-private class KatoriWaveNode(
-    private val interactionSource: InteractionSource,
-    private val color: Color,
-    private val maxAlpha: Float
+private class KatoriTactileNode(
+    private val interactionSource: InteractionSource
 ) : Modifier.Node(), DrawModifierNode {
 
-    private var pressOffset: Offset = Offset.Unspecified
-    private val radiusFraction = Animatable(0f)
-    private val alphaAnim = Animatable(0f)
+    private val alphaAnim = Animatable(1f)
+    private val scaleAnim = Animatable(1f)
+    private val layerPaint = Paint()
     private var animJob: Job? = null
 
     override fun onAttach() {
@@ -188,51 +189,32 @@ private class KatoriWaveNode(
             interactionSource.interactions.collect { interaction ->
                 when (interaction) {
                     is PressInteraction.Press -> {
-                        pressOffset = interaction.pressPosition
-                        invalidateDraw()
                         animJob?.cancel()
                         animJob = coroutineScope.launch {
-                            radiusFraction.snapTo(0.18f)
-                            alphaAnim.snapTo(0f)
                             launch {
                                 alphaAnim.animateTo(
-                                    targetValue = maxAlpha,
-                                    animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing)
+                                    targetValue = 0.62f,
+                                    animationSpec = tween(durationMillis = 90, easing = FastOutSlowInEasing)
                                 )
                             }
-                            radiusFraction.animateTo(
+                            scaleAnim.animateTo(
+                                targetValue = 0.985f,
+                                animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing)
+                            )
+                        }
+                    }
+                    is PressInteraction.Release, is PressInteraction.Cancel -> {
+                        animJob?.cancel()
+                        animJob = coroutineScope.launch {
+                            launch {
+                                alphaAnim.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = tween(durationMillis = 180, easing = KatoriEasing)
+                                )
+                            }
+                            scaleAnim.animateTo(
                                 targetValue = 1f,
-                                animationSpec = tween(durationMillis = 280, easing = KatoriEasing)
-                            )
-                        }
-                    }
-                    is PressInteraction.Release -> {
-                        animJob?.cancel()
-                        animJob = coroutineScope.launch {
-                            launch {
-                                radiusFraction.animateTo(
-                                    targetValue = 1.18f,
-                                    animationSpec = tween(durationMillis = 280, easing = KatoriEasing)
-                                )
-                            }
-                            if (alphaAnim.value < maxAlpha * 0.7f) {
-                                alphaAnim.animateTo(
-                                    targetValue = maxAlpha * 0.85f,
-                                    animationSpec = tween(durationMillis = 55, easing = FastOutSlowInEasing)
-                                )
-                            }
-                            alphaAnim.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-                            )
-                        }
-                    }
-                    is PressInteraction.Cancel -> {
-                        animJob?.cancel()
-                        animJob = coroutineScope.launch {
-                            alphaAnim.animateTo(
-                                targetValue = 0f,
-                                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                                animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMedium)
                             )
                         }
                     }
@@ -242,25 +224,21 @@ private class KatoriWaveNode(
     }
 
     override fun ContentDrawScope.draw() {
-        drawContent()
         val a = alphaAnim.value
-        if (a > 0.001f && pressOffset != Offset.Unspecified) {
-            val baseRadius = 92.dp.toPx()
-            val currentRadius = (baseRadius * radiusFraction.value).coerceAtLeast(1f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colorStops = arrayOf(
-                        0.0f to color.copy(alpha = a),
-                        0.45f to color.copy(alpha = a * 0.55f),
-                        0.80f to color.copy(alpha = a * 0.16f),
-                        1.0f to Color.Transparent
-                    ),
-                    center = pressOffset,
-                    radius = currentRadius
-                ),
-                radius = currentRadius,
-                center = pressOffset
-            )
+        val s = scaleAnim.value
+        if (a >= 0.999f && s >= 0.999f) {
+            drawContent()
+            return
+        }
+        layerPaint.alpha = a.coerceIn(0f, 1f)
+        val canvas = drawContext.canvas
+        canvas.saveLayer(size.toRect(), layerPaint)
+        try {
+            scale(scale = s, pivot = center) {
+                this@draw.drawContent()
+            }
+        } finally {
+            canvas.restore()
         }
     }
 }
@@ -360,18 +338,12 @@ fun KatoriTheme(
             }
         )
     }
-    val waveIndication = remember(palette.isDark, palette.ink) {
-        KatoriWaveIndication(
-            color = palette.ink,
-            maxAlpha = if (palette.isDark) 0.15f else 0.11f
-        )
-    }
     CompositionLocalProvider(
         LocalKatoriPalette provides palette,
         LocalRippleConfiguration provides rippleConfig
     ) {
         MaterialTheme(colorScheme = colorScheme, typography = KatoriTypography) {
-            CompositionLocalProvider(LocalIndication provides waveIndication) {
+            CompositionLocalProvider(LocalIndication provides KatoriTactileIndication) {
                 content()
             }
         }
