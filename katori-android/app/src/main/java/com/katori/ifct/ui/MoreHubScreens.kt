@@ -1223,13 +1223,6 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
 
         // Editorial Serif Headline + Flip Pill + Color-Coded Nutrient Chips + Expandable 209-Nutrient Search
         item(key = "lb_search") {
-            val dietLabel = when (ui.leaderDiet) {
-                "veg" -> "Veg"
-                "egg" -> "Egg"
-                "fish" -> "Fish"
-                "nonveg" -> "Meat"
-                else -> "All diets"
-            }
             val colorPicks = listOf(
                 Triple("protcnt", "Protein", p.mProt),
                 Triple("fibtg", "Fiber", p.good),
@@ -1259,7 +1252,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                 nutSearchActive = !nutSearchActive
                             }
                     ) {
-                        Row(verticalAlignment = Alignment.Bottom) {
+                        Row(verticalAlignment = Alignment.Top) {
                             Text(
                                 text = "Top ",
                                 fontFamily = KatoriFonts.Signature,
@@ -1547,38 +1540,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
-
-                // Clean Metadata Strip + Hairline Divider
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (ui.leaderDiet == "all") "${ranked.size} foods" else "${ranked.size} foods, $dietLabel",
-                        style = TextStyle(
-                            fontFamily = KatoriFonts.Manrope,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.5.sp,
-                            fontFeatureSettings = "tnum",
-                            color = p.inkDim
-                        )
-                    )
-                    Text(
-                        text = if (ui.leaderBasis == "100g") "Ranked per 100g" else "Ranked per 100 kcal",
-                        style = TextStyle(
-                            fontFamily = KatoriFonts.Manrope,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.5.sp,
-                            fontFeatureSettings = "tnum",
-                            color = p.inkDim
-                        )
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     thickness = 0.75.dp,
