@@ -247,7 +247,7 @@ fun MoreHubScreen(
                 vm.onDriveAuthMessage("Google Drive sign-in cancelled")
             }
         }.onFailure {
-            vm.onDriveAuthMessage("Google Drive sign-in requires OAuth client setup for com.katori.ifct")
+            vm.onDriveAuthMessage("Google Drive sign-in requires OAuth client setup for com.niva")
         }
     }
     val triggerDriveAction: (String) -> Unit = { action ->
@@ -273,7 +273,7 @@ fun MoreHubScreen(
                     }
                 }
                 .addOnFailureListener {
-                    vm.onDriveAuthMessage("Connect Google Drive requires GCP OAuth Android Client ID for com.katori.ifct")
+                    vm.onDriveAuthMessage("Connect Google Drive requires GCP OAuth Android Client ID for com.niva")
                 }
         }.onFailure {
             vm.onDriveAuthMessage("Google Play Services unavailable for Drive sync")
@@ -628,6 +628,45 @@ fun MoreHubScreen(
         )
     }
 
+    // Safety Dialog: Existing katori_backup.json found in newly picked folder (never silently overwrite!)
+    val existingSummary = ui.pendingExistingBackupSummary
+    if (existingSummary != null) {
+        AlertDialog(
+            onDismissRequest = { vm.dismissExistingFolderBackupPrompt() },
+            containerColor = p.tonal1,
+            titleContentColor = p.ink,
+            textContentColor = p.inkSub,
+            title = {
+                Text(
+                    text = "Existing Backup Found",
+                    fontFamily = KatoriFonts.Signature,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp,
+                    color = p.ink
+                )
+            },
+            text = {
+                Text(
+                    text = "Found a saved backup in ${ui.localBackupFolderName ?: "this folder"} with $existingSummary. Restore it instead of overwriting?",
+                    fontFamily = KatoriFonts.Manrope,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp,
+                    color = p.inkSub
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.confirmRestoreExistingFolderBackup() }) {
+                    Text("Restore Backup", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { vm.confirmOverwriteExistingFolderBackup() }) {
+                    Text("Overwrite", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+                }
+            }
+        )
+    }
+
     // In-App GitHub Release Update Dialog with live progress & auto-installer launch
     val updateInfo = ui.appUpdateInfo
     if (ui.showAppUpdateDialog && updateInfo != null) {
@@ -640,7 +679,7 @@ fun MoreHubScreen(
             textContentColor = p.inkSub,
             title = {
                 Text(
-                    text = if (isDownloading) "Downloading v${updateInfo.latestVersion}" else "Katori v${updateInfo.latestVersion} Available",
+                    text = if (isDownloading) "Downloading v${updateInfo.latestVersion}" else "Niva v${updateInfo.latestVersion} Available",
                     fontFamily = KatoriFonts.Signature,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp,
@@ -761,25 +800,32 @@ fun MoreHubScreen(
                         .clip(RoundedCornerShape(50))
                         .background(p.inkDim.copy(alpha = 0.4f))
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Backup & Sync", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
-                    TextButton(onClick = { closeBackupSheet() }) {
-                        Text("Done", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
-                    }
-                }
-
-                // Creative dotted curved arrow from header pointing to what gets safely packed
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Header + tight dotted curved arrow pointing to what gets safely packed
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Backup & Sync", fontFamily = KatoriFonts.Signature, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, color = p.ink)
+                        Text(
+                            text = "Done",
+                            fontFamily = KatoriFonts.Manrope,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = p.acc,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { closeBackupSheet() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
                         androidx.compose.foundation.Canvas(
-                            modifier = Modifier.width(34.dp).height(26.dp)
+                            modifier = Modifier.width(30.dp).height(22.dp)
                         ) {
                             val w = size.width
                             val h = size.height
@@ -890,7 +936,7 @@ fun MoreHubScreen(
                             }
                             Spacer(Modifier.height(2.dp))
                             val localStatus = when {
-                                ui.isSavingLocalBackup -> "Saving katori_backup.json…"
+                                ui.isSavingLocalBackup -> "Saving niva_backup.json…"
                                 localEnabled && !ui.localBackupLastSaved.isNullOrBlank() -> "${ui.localBackupFolderName ?: "Folder"}, saved ${ui.localBackupLastSaved}"
                                 localEnabled -> "Auto-saves to ${ui.localBackupFolderName ?: "folder"}"
                                 else -> "Pick a folder for instant auto-save"
@@ -1015,37 +1061,27 @@ fun MoreHubScreen(
 
                     HorizontalDivider(thickness = 0.6.dp, color = p.sep)
 
-                    Text(
-                        text = "LOCAL FILE BACKUP",
-                        fontFamily = KatoriFonts.Manrope,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp,
-                        letterSpacing = 1.0.sp,
-                        color = p.inkDim
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Compact manual file & share strip (no redundant Local Backup block)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         KatoriChip(
-                            backgroundColor = p.tonal2,
-                            onClick = {
-                                exportBackupLauncher.launch("katori-backup-${LocalDate.now()}.json")
-                            },
-                            modifier = Modifier.weight(1f).height(42.dp)
+                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
+                            onClick = { exportBackupLauncher.launch("niva-backup-${LocalDate.now()}.json") },
+                            modifier = Modifier.weight(1f).height(36.dp)
                         ) {
-                            Text("Export JSON", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.ink)
+                            Text("Export", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
                         }
                         KatoriChip(
-                            backgroundColor = p.tonal2,
-                            onClick = {
-                                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                            },
-                            modifier = Modifier.weight(1f).height(42.dp)
+                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
+                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                            modifier = Modifier.weight(1f).height(36.dp)
                         ) {
-                            Text("Import JSON", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.inkSub)
+                            Text("Import", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
                         }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         KatoriChip(
-                            backgroundColor = p.tonal1,
+                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
                             onClick = {
                                 val text = vm.buildShareSummaryText()
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -1054,22 +1090,13 @@ fun MoreHubScreen(
                                 }
                                 hubContext.startActivity(Intent.createChooser(intent, "Share Daily Log"))
                             },
-                            modifier = Modifier.weight(1f).height(38.dp)
+                            modifier = Modifier.weight(1f).height(36.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Share, null, tint = p.inkSub, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Share Today", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub)
+                                Icon(Icons.Rounded.Share, null, tint = p.inkSub, modifier = Modifier.size(13.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Share", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
                             }
-                        }
-                        KatoriChip(
-                            backgroundColor = p.tonal1,
-                            onClick = {
-                                closeBackupSheet { showPasteBackupDialog = true }
-                            },
-                            modifier = Modifier.weight(1f).height(38.dp)
-                        ) {
-                            Text("Paste JSON", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub)
                         }
                     }
                 }
@@ -1090,7 +1117,7 @@ fun MoreHubScreen(
                     OutlinedTextField(
                         value = jsonInput,
                         onValueChange = { jsonInput = it; errorMsg = null },
-                        label = { Text("Paste Katori JSON", fontFamily = KatoriFonts.Manrope) },
+                        label = { Text("Paste Niva JSON", fontFamily = KatoriFonts.Manrope) },
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1102,7 +1129,7 @@ fun MoreHubScreen(
             confirmButton = {
                 TextButton(onClick = {
                     if (vm.importFullBackupJson(jsonInput)) showPasteBackupDialog = false
-                    else errorMsg = "Invalid Katori Backup JSON."
+                    else errorMsg = "Invalid Niva Backup JSON."
                 }) {
                     Text("Restore", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
@@ -2014,7 +2041,7 @@ private fun EmptyChickKatoriState(
         else -> "selected"
     }
     val isAnimalFiber = nutrientCode in setOf("fibtg", "fibins", "fibsol") && dietKey in setOf("meat", "egg", "seafood", "nonveg")
-    val headline = if (isAnimalFiber) "No $nutrientName in $dietLabel foods" else "Nothing in the katori"
+    val headline = if (isAnimalFiber) "No $nutrientName in $dietLabel foods" else "Nothing logged yet"
     val subline = if (isAnimalFiber) {
         "Animal foods naturally contain zero dietary fiber. Try switching to All Diets or Vegetarian."
     } else if (dietKey != "all") {

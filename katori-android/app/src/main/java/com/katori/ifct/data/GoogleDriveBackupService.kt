@@ -15,7 +15,7 @@ import java.util.zip.GZIPOutputStream
  */
 object GoogleDriveBackupService {
     const val DRIVE_APPDATA_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
-    private const val BACKUP_FILENAME = "katori_backup.json.gz"
+    private const val BACKUP_FILENAME = "niva_backup.json.gz"
 
     private fun gzip(text: String): ByteArray {
         val bos = ByteArrayOutputStream()

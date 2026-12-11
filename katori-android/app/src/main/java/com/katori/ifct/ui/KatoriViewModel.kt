@@ -131,6 +131,7 @@ data class KatoriUiState(
     val localBackupFolderName: String? = null,
     val localBackupLastSaved: String? = null,
     val isSavingLocalBackup: Boolean = false,
+    val pendingExistingBackupSummary: String? = null,
     val loggedDaysCount: Int = 0,
     val driveAutoBackupEnabled: Boolean = false,
     val driveLastSynced: String? = null,
@@ -1488,7 +1489,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val raw = GoogleDriveBackupService.downloadBackup(accessToken)
                 if (raw.isNullOrBlank()) {
-                    _ui.update { it.copy(isSyncingDrive = false, snackMessage = "No Katori backup found on Google Drive", snackHasUndo = false) }
+                    _ui.update { it.copy(isSyncingDrive = false, snackMessage = "No Niva backup found on Google Drive", snackHasUndo = false) }
                 } else {
                     val ok = importFullBackupJson(raw)
                     _ui.update {
@@ -1506,6 +1507,8 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // --- Local Folder Auto-Backup (SAF, Zero-OAuth) ---
+    private var pendingExistingBackupJson: String? = null
+
     fun onLocalBackupFolderPicked(treeUri: Uri) {
         val uriStr = treeUri.toString()
         val folderName = LocalFolderBackupService.extractFolderDisplayName(treeUri)
@@ -1515,11 +1518,85 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 localBackupFolderUri = uriStr,
                 localBackupFolderName = folderName,
+                isSavingLocalBackup = true,
                 loggedDaysCount = repo.countLoggedDays()
             )
         }
+        // Safety check: NEVER blindly overwrite an existing katori_backup.json in the chosen folder!
+        viewModelScope.launch {
+            val existingRaw = runCatching {
+                LocalFolderBackupService.readBackup(getApplication<Application>(), treeUri)
+            }.getOrNull()
+            if (!existingRaw.isNullOrBlank()) {
+                val summary = summarizeBackupJson(existingRaw)
+                if (summary != null) {
+                    pendingExistingBackupJson = existingRaw
+                    _ui.update {
+                        it.copy(
+                            isSavingLocalBackup = false,
+                            pendingExistingBackupSummary = summary
+                        )
+                    }
+                    return@launch
+                }
+            }
+            _ui.update { it.copy(isSavingLocalBackup = false) }
+            syncLocalFolderBackup(silent = false)
+        }
+    }
+
+    fun confirmRestoreExistingFolderBackup() {
+        val raw = pendingExistingBackupJson
+        pendingExistingBackupJson = null
+        _ui.update { it.copy(pendingExistingBackupSummary = null) }
+        if (!raw.isNullOrBlank()) {
+            val ok = importFullBackupJson(raw)
+            val stamp = LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm a"))
+            if (ok) repo.saveLocalBackupLastSaved(stamp)
+            _ui.update {
+                it.copy(
+                    localBackupLastSaved = if (ok) stamp else it.localBackupLastSaved,
+                    loggedDaysCount = repo.countLoggedDays(),
+                    snackMessage = if (ok) "Restored backup from ${it.localBackupFolderName ?: "folder"}" else "Existing backup was invalid",
+                    snackHasUndo = false
+                )
+            }
+        }
+    }
+
+    fun confirmOverwriteExistingFolderBackup() {
+        pendingExistingBackupJson = null
+        _ui.update { it.copy(pendingExistingBackupSummary = null) }
         syncLocalFolderBackup(silent = false)
     }
+
+    fun dismissExistingFolderBackupPrompt() {
+        pendingExistingBackupJson = null
+        _ui.update { it.copy(pendingExistingBackupSummary = null) }
+    }
+
+    private fun summarizeBackupJson(raw: String): String? = runCatching {
+        val obj = JSONObject(raw.trim())
+        if (obj.optString("format") != "katori_full_backup_v1" && !obj.has("dailyLogs") && !obj.has("thaliByDate")) {
+            return@runCatching null
+        }
+        val daysObj = obj.optJSONObject("dailyLogs") ?: obj.optJSONObject("thaliByDate")
+        var days = 0
+        if (daysObj != null) {
+            val keys = daysObj.keys()
+            while (keys.hasNext()) {
+                val arr = daysObj.optJSONArray(keys.next())
+                if (arr != null && arr.length() > 0) days++
+            }
+        }
+        val customCnt = obj.optJSONArray("customFoods")?.length() ?: 0
+        if (days == 0 && customCnt == 0) return@runCatching null
+        val parts = buildList {
+            if (days > 0) add(if (days == 1) "1 logged day" else "$days logged days")
+            if (customCnt > 0) add(if (customCnt == 1) "1 custom food/recipe" else "$customCnt custom foods & recipes")
+        }
+        parts.joinToString(" and ")
+    }.getOrNull()
 
     fun disableLocalFolderBackup() {
         repo.saveLocalBackupFolderUri(null)
@@ -1576,7 +1653,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update {
                     it.copy(
                         isSavingLocalBackup = false,
-                        snackMessage = "No katori_backup.json found in that folder",
+                        snackMessage = "No backup file found in that folder",
                         snackHasUndo = false
                     )
                 }
@@ -1647,7 +1724,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val updatesDir = File(getApplication<Application>().cacheDir, "updates").apply { mkdirs() }
                     updatesDir.listFiles()?.forEach { runCatching { it.delete() } }
-                    val outFile = File(updatesDir, "Katori-v${info.latestVersion}.apk")
+                    val outFile = File(updatesDir, "Niva-v${info.latestVersion}.apk")
                     var currentUrl = info.downloadUrl
                     var conn: HttpURLConnection? = null
                     for (hop in 0 until 6) {
@@ -1840,7 +1917,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         return if (cleanedLines.isNotEmpty()) {
             cleanedLines.joinToString("\n") { "• $it" }
         } else {
-            "Includes the latest improvements, fixes, and polish in Katori v$version."
+            "Includes the latest improvements, fixes, and polish in Niva v$version."
         }
     }
 
@@ -1913,7 +1990,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     fun exportThaliJson(): String {
         val s = _ui.value
         val obj = JSONObject()
-        obj.put("app", "Katori")
+        obj.put("app", "Niva")
         obj.put("profile", s.profileKey)
         val arr = JSONArray()
         s.thali.forEach { arr.put(JSONObject().put("code", it.code).put("grams", it.grams)) }
@@ -1931,7 +2008,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
         val items = s.thali.mapNotNull { e ->
             s.foodsByCode[e.code]?.let { "• ${it.name} (${IfctMath.formatQuantity(it, e.grams)})" }
         }.joinToString("\n")
-        return "My Daily Intake (${s.selectedDateLabel}, Katori)\n$kcal / ${t.kcalTarget} kcal  P ${p}g  C ${c}g  F ${f}g\nMicronutrients: ${s.microsMetCount}/${IfctConstants.CORE_MICROS.size} ≥ 100%\n\n$items"
+        return "My Daily Intake (${s.selectedDateLabel}, Niva)\n$kcal / ${t.kcalTarget} kcal  P ${p}g  C ${c}g  F ${f}g\nMicronutrients: ${s.microsMetCount}/${IfctConstants.CORE_MICROS.size} ≥ 100%\n\n$items"
     }
 
     fun importThaliJson(raw: String): Boolean {

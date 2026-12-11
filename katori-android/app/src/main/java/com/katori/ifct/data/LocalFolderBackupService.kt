@@ -12,7 +12,8 @@ import kotlinx.coroutines.withContext
  * with persistent URI permission — works completely offline with zero OAuth setup.
  */
 object LocalFolderBackupService {
-    private const val BACKUP_FILENAME = "katori_backup.json"
+    private const val BACKUP_FILENAME = "niva_backup.json"
+    private const val LEGACY_BACKUP_FILENAME = "katori_backup.json"
 
     fun extractFolderDisplayName(treeUri: Uri): String {
         val docId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull().orEmpty()
@@ -30,14 +31,18 @@ object LocalFolderBackupService {
         )
         return runCatching {
             context.contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                var legacyId: String? = null
                 while (cursor.moveToNext()) {
                     val id = cursor.getString(0) ?: continue
                     val name = cursor.getString(1) ?: continue
                     if (name.equals(BACKUP_FILENAME, ignoreCase = true)) {
                         return@use DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
                     }
+                    if (name.equals(LEGACY_BACKUP_FILENAME, ignoreCase = true)) {
+                        legacyId = id
+                    }
                 }
-                null
+                legacyId?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it) }
             }
         }.getOrNull()
     }
