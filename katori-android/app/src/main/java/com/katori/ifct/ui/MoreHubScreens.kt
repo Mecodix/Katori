@@ -2,6 +2,7 @@ package com.katori.ifct.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.core.content.FileProvider
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -610,17 +611,19 @@ fun MoreHubScreen(
         )
     }
 
-    // In-App GitHub Release Update Dialog
+    // In-App GitHub Release Update Dialog with live progress & auto-installer launch
     val updateInfo = ui.appUpdateInfo
     if (ui.showAppUpdateDialog && updateInfo != null) {
+        val dlProg = ui.apkDownloadProgress
+        val isDownloading = dlProg != null
         AlertDialog(
-            onDismissRequest = { vm.dismissAppUpdateDialog() },
+            onDismissRequest = { if (!isDownloading) vm.dismissAppUpdateDialog() },
             containerColor = p.tonal1,
             titleContentColor = p.ink,
             textContentColor = p.inkSub,
             title = {
                 Text(
-                    text = "Katori v${updateInfo.latestVersion} Available",
+                    text = if (isDownloading) "Downloading v${updateInfo.latestVersion}" else "Katori v${updateInfo.latestVersion} Available",
                     fontFamily = KatoriFonts.Signature,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp,
@@ -628,28 +631,69 @@ fun MoreHubScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = if (updateInfo.releaseNotes.isNotBlank()) updateInfo.releaseNotes.take(600) else "A newer release of Katori is ready to install from GitHub Releases.",
+                        text = updateInfo.releaseNotes,
                         fontFamily = KatoriFonts.Manrope,
                         fontSize = 13.5.sp,
+                        lineHeight = 19.sp,
                         color = p.inkSub
                     )
+                    if (isDownloading) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(p.track)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((dlProg ?: 0f).coerceIn(0.03f, 1f))
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(p.acc)
+                                )
+                            }
+                            Text(
+                                text = ui.apkDownloadLabel ?: "Downloading…",
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                color = p.inkDim
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    vm.dismissAppUpdateDialog()
-                    runCatching {
-                        hubContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.downloadUrl)))
+                if (!isDownloading) {
+                    TextButton(onClick = {
+                        vm.downloadAppUpdate { apkFile ->
+                            runCatching {
+                                val uri = FileProvider.getUriForFile(
+                                    hubContext,
+                                    "${hubContext.packageName}.fileprovider",
+                                    apkFile
+                                )
+                                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                hubContext.startActivity(installIntent)
+                            }.onFailure {
+                                vm.onDriveAuthMessage("Could not open installer — try again")
+                            }
+                        }
+                    }) {
+                        Text("Download & Install", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                     }
-                }) {
-                    Text("Download APK", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { vm.dismissAppUpdateDialog() }) {
-                    Text("Later", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
+                    Text(if (isDownloading) "Cancel" else "Later", fontFamily = KatoriFonts.Manrope, color = p.inkSub)
                 }
             }
         )

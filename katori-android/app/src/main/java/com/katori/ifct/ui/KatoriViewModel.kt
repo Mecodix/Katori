@@ -36,6 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
@@ -129,6 +131,8 @@ data class KatoriUiState(
     val isCheckingAppUpdate: Boolean = false,
     val appUpdateInfo: AppUpdateInfo? = null,
     val showAppUpdateDialog: Boolean = false,
+    val apkDownloadProgress: Float? = null,
+    val apkDownloadLabel: String? = null,
     val onlineError: String? = null,
 
 
@@ -221,6 +225,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     private var localSearchJob: Job? = null
     private var leaderFallbackJob: Job? = null
     private var autoDriveSyncJob: Job? = null
+    private var apkDownloadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -1517,7 +1522,97 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun dismissAppUpdateDialog() {
-        _ui.update { it.copy(showAppUpdateDialog = false) }
+        apkDownloadJob?.cancel()
+        apkDownloadJob = null
+        _ui.update { it.copy(showAppUpdateDialog = false, apkDownloadProgress = null, apkDownloadLabel = null) }
+    }
+
+    fun downloadAppUpdate(onApkReady: (File) -> Unit) {
+        val info = _ui.value.appUpdateInfo ?: return
+        if (_ui.value.apkDownloadProgress != null) return
+        apkDownloadJob?.cancel()
+        _ui.update { it.copy(apkDownloadProgress = 0f, apkDownloadLabel = "Starting download…") }
+        apkDownloadJob = viewModelScope.launch {
+            val apkFile = withContext(Dispatchers.IO) {
+                try {
+                    val updatesDir = File(getApplication<Application>().cacheDir, "updates").apply { mkdirs() }
+                    updatesDir.listFiles()?.forEach { runCatching { it.delete() } }
+                    val outFile = File(updatesDir, "Katori-v${info.latestVersion}.apk")
+                    var currentUrl = info.downloadUrl
+                    var conn: HttpURLConnection? = null
+                    for (hop in 0 until 6) {
+                        val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "GET"
+                            instanceFollowRedirects = false
+                            connectTimeout = 15000
+                            readTimeout = 25000
+                            setRequestProperty("User-Agent", "Katori-Android")
+                        }
+                        val code = c.responseCode
+                        if (code in listOf(301, 302, 303, 307, 308)) {
+                            val loc = c.getHeaderField("Location")
+                            c.disconnect()
+                            if (loc.isNullOrBlank()) return@withContext null
+                            currentUrl = loc
+                        } else if (code in 200..299) {
+                            conn = c
+                            break
+                        } else {
+                            c.disconnect()
+                            return@withContext null
+                        }
+                    }
+                    val activeConn = conn ?: return@withContext null
+                    try {
+                        val totalBytes = activeConn.contentLengthLong
+                        var downloaded = 0L
+                        var lastEmitMs = 0L
+                        activeConn.inputStream.use { input ->
+                            FileOutputStream(outFile).use { output ->
+                                val buf = ByteArray(16 * 1024)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    output.write(buf, 0, n)
+                                    downloaded += n
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastEmitMs >= 90L || (totalBytes > 0 && downloaded >= totalBytes)) {
+                                        lastEmitMs = now
+                                        val dlMb = downloaded / (1024.0 * 1024.0)
+                                        val frac = if (totalBytes > 0) (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
+                                        val lbl = if (totalBytes > 0) {
+                                            val totMb = totalBytes / (1024.0 * 1024.0)
+                                            "${(frac * 100).roundToInt()}%  (${String.format(Locale.US, "%.1f", dlMb)} / ${String.format(Locale.US, "%.1f", totMb)} MB)"
+                                        } else {
+                                            "${String.format(Locale.US, "%.1f", dlMb)} MB downloaded"
+                                        }
+                                        _ui.update { it.copy(apkDownloadProgress = frac, apkDownloadLabel = lbl) }
+                                    }
+                                }
+                            }
+                        }
+                        if (outFile.exists() && outFile.length() > 100_000L) outFile else null
+                    } finally {
+                        activeConn.disconnect()
+                    }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (apkFile != null) {
+                _ui.update { it.copy(showAppUpdateDialog = false, apkDownloadProgress = null, apkDownloadLabel = null) }
+                onApkReady(apkFile)
+            } else {
+                _ui.update {
+                    it.copy(
+                        apkDownloadProgress = null,
+                        apkDownloadLabel = null,
+                        snackMessage = "Download failed — check connection and retry",
+                        snackHasUndo = false
+                    )
+                }
+            }
+        }
     }
 
     fun checkAppUpdate(manual: Boolean = true) {
@@ -1562,7 +1657,7 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                                     }
                                 }
                                 if (tag.isNotBlank() && isNewerSemVer(tag, currentVer)) {
-                                    Triple("UPDATE", currentVer, AppUpdateInfo(tag, apkUrl, body))
+                                    Triple("UPDATE", currentVer, AppUpdateInfo(tag, apkUrl, cleanReleaseNotes(body, tag)))
                                 } else {
                                     Triple("UP_TO_DATE", currentVer, null)
                                 }
@@ -1607,6 +1702,34 @@ class KatoriViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+        }
+    }
+
+    private fun cleanReleaseNotes(raw: String, version: String): String {
+        val cleanedLines = raw.lines()
+            .map { it.trim() }
+            .filter { line ->
+                line.isNotBlank() &&
+                    !line.startsWith("**Full Changelog**", ignoreCase = true) &&
+                    !line.startsWith("Full Changelog:", ignoreCase = true) &&
+                    !line.startsWith("## What's Changed", ignoreCase = true) &&
+                    !line.startsWith("https://github.com/", ignoreCase = true)
+            }
+            .map { line ->
+                line.removePrefix("* ")
+                    .removePrefix("- ")
+                    .replace("**", "")
+                    .replace(Regex(" by @\S+ in https?://\S+"), "")
+                    .replace(Regex(" in https?://\S+"), "")
+                    .trim()
+            }
+            .filter { it.isNotBlank() }
+            .take(6)
+        return if (cleanedLines.isNotEmpty()) {
+            cleanedLines.joinToString("
+") { "• $it" }
+        } else {
+            "Includes the latest improvements, fixes, and polish in Katori v$version."
         }
     }
 

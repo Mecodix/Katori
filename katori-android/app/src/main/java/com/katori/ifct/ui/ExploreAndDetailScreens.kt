@@ -1111,14 +1111,14 @@ fun ModernSlidingTabSwitcher(
             .fillMaxWidth()
             .height(42.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(p.tonal1)
+            .background(if (p.isDark) p.tonal1 else p.tonal2)
             .border(0.75.dp, p.hairline, RoundedCornerShape(12.dp))
             .padding(3.dp)
     ) {
         val halfW: Dp = maxWidth / 2
         val indicatorOffset: Dp by animateDpAsState(
             targetValue = if (selectedIndex == 0) 0.dp else halfW,
-            animationSpec = spring<Dp>(dampingRatio = 0.76f, stiffness = 380f),
+            animationSpec = spring<Dp>(dampingRatio = 0.78f, stiffness = 400f),
             label = "tabSlide"
         )
 
@@ -1128,14 +1128,15 @@ fun ModernSlidingTabSwitcher(
                 .width(halfW)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(9.dp))
-                .background(p.acc)
+                .background(if (p.isDark) p.tonal2 else p.tonal1)
+                .border(0.75.dp, p.hairline, RoundedCornerShape(9.dp))
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
             listOf(leftLabel, rightLabel).forEachIndexed { idx, label ->
                 val active = selectedIndex == idx
                 val textColor by animateColorAsState(
-                    targetValue = if (active) p.accInk else p.inkSub,
+                    targetValue = if (active) p.ink else p.inkDim,
                     animationSpec = tween(180),
                     label = "tabColor"
                 )
