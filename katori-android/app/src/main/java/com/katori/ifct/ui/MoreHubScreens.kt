@@ -2080,14 +2080,13 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
+            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 SubRouteHeader(
                     title = when {
                         !showEditor -> "Custom Foods"
-                        editingCode != null -> "Edit Custom Food"
-                        else -> "New Custom Food"
+                        editingCode != null -> "Edit Food"
+                        else -> "New Food"
                     },
-                    subtitle = if (!showEditor) "${customOnly.size} saved" else "Macros & micronutrients",
                     onBack = {
                         if (showEditor && ui.customEditSeed == null) {
                             showEditor = false
@@ -2097,27 +2096,25 @@ fun CustomFoodsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             vm.navigateBack()
                         }
                     },
-                    trailing = {
-                        if (!showEditor && customOnly.isNotEmpty()) {
-                            KatoriChip(
-                                active = true,
-                                onClick = {
-                                    resetForm()
-                                    showEditor = true
-                                },
-                                modifier = Modifier.height(32.dp)
+                    trailing = if (!showEditor && customOnly.isNotEmpty()) {
+                        {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(p.accBg)
+                                    .border(0.75.dp, p.acc.copy(alpha = 0.45f), CircleShape)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        resetForm()
+                                        showEditor = true
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("Add New", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, color = p.accInk)
-                                }
+                                Icon(Icons.Rounded.Add, "New Custom Food", tint = p.acc, modifier = Modifier.size(19.dp))
                             }
                         }
-                    }
+                    } else null
                 )
             }
 
@@ -2900,12 +2897,9 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
+            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 SubRouteHeader(
                     title = "Daily Targets",
-                    subtitle = IfctConstants.rdaStandardMeta(ui.rdaStandard).let { rda ->
-                        if (bp.usePersonal) "Mifflin-St Jeor, ${rda.shortLabel}" else "${rda.label} Reference"
-                    },
                     onBack = { vm.navigateBack() }
                 )
             }
@@ -2915,7 +2909,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() },
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = navBottom + 44.dp)
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = navBottom + 44.dp)
             ) {
                 // 1. Live Animated Editorial Hero + Proportional Macro Split (Borderless on #0F0F0E)
                 item(key = "prof_hero") {

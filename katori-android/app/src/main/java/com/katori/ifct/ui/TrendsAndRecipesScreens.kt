@@ -150,12 +150,36 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
+            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 SubRouteHeader(
                     title = "Nutrition Trends",
-                    subtitle = "${summary.daysLogged} of ${summary.windowDays} days logged",
-                    onBack = { vm.navigateBack() },
-                    trailing = {
+                    onBack = { vm.navigateBack() }
+                )
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = navBottom + 44.dp)
+            ) {
+                item(key = "tr_window_strip") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${summary.daysLogged} of ${summary.windowDays} days logged",
+                            style = TextStyle(
+                                fontFamily = KatoriFonts.Manrope,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 13.sp,
+                                fontFeatureSettings = "tnum",
+                                color = p.inkDim
+                            )
+                        )
                         MiniSegmentedToggle(
                             leftLabel = "7D",
                             rightLabel = "30D",
@@ -169,16 +193,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             }
                         )
                     }
-                )
-            }
-        }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = navBottom + 44.dp)
-            ) {
+                }
                 if (summary.daysLogged == 0) {
                     item(key = "tr_empty") {
                         Column(
@@ -819,10 +834,9 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
+            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 SubRouteHeader(
                     title = if (showEditor) (if (editingRecipeCode != null) "Edit Recipe" else "New Recipe") else "Recipe Builder",
-                    subtitle = if (showEditor) "Auto-sums all ${ui.db?.nutrients?.size ?: 209} nutrients" else "${savedRecipes.size} saved",
                     onBack = {
                         focusManager.clearFocus()
                         if (showEditor) {
@@ -832,24 +846,25 @@ fun RecipeBuilderScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             vm.navigateBack()
                         }
                     },
-                    trailing = {
-                        if (!showEditor && savedRecipes.isNotEmpty()) {
-                            KatoriChip(
-                                active = true,
-                                onClick = {
-                                    resetEditor()
-                                    showEditor = true
-                                },
-                                modifier = Modifier.height(32.dp)
+                    trailing = if (!showEditor && savedRecipes.isNotEmpty()) {
+                        {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(p.accBg)
+                                    .border(0.75.dp, p.acc.copy(alpha = 0.45f), CircleShape)
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        resetEditor()
+                                        showEditor = true
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Row(modifier = Modifier.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Add, null, tint = p.accInk, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("New Recipe", fontFamily = KatoriFonts.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp, color = p.accInk)
-                                }
+                                Icon(Icons.Rounded.Add, "New Recipe", tint = p.acc, modifier = Modifier.size(19.dp))
                             }
                         }
-                    }
+                    } else null
                 )
             }
         }

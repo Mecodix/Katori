@@ -159,10 +159,10 @@ fun ThaliDetailScreen(
                 .background(p.bg)
                 .statusBarsPadding()
         ) {
-            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 2.dp)) {
+            Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) {
                 SubRouteHeader(
-                    title = "Full Day Nutrition",
-                    subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal, ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else "${ui.thali.size} foods logged, ${IfctConstants.rdaStandardMeta(ui.rdaStandard).shortLabel}",
+                    title = "Full Day",
+                    subtitle = if (isScrolled) "${String.format(Locale.US, "%,d", totalKcal)} kcal, ${ui.microsMetCount}/${IfctConstants.CORE_MICROS.size} micros" else null,
                     onBack = { vm.navigateBack() }
                 )
             }
@@ -173,7 +173,7 @@ fun ThaliDetailScreen(
             LazyColumn(
                 state = detailListState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 14.dp, bottom = navBottom + 40.dp)
+                contentPadding = PaddingValues(top = 18.dp, bottom = navBottom + 40.dp)
             ) {
 
         // Open-canvas Hero synced with Daily Thali (same Fraunces + / target kcal + functional steaming bowl)
@@ -1140,7 +1140,7 @@ fun ModernSlidingTabSwitcher(
     }
 }
 
-/** Clean, Borderless Native Sub-Route Top Bar */
+/** Unified Editorial Sub-Route Top Bar (36dp circular Back | Centered uppercase title | optional circular trailing) */
 @Composable
 fun SubRouteHeader(
     title: String,
@@ -1150,56 +1150,63 @@ fun SubRouteHeader(
     trailing: (@Composable () -> Unit)? = null
 ) {
     val p = LocalKatoriPalette.current
-    Row(
+    Box(
         modifier = Modifier
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
     ) {
-        Row(
-            verticalAlignment = if (subtitle != null) Alignment.Top else Alignment.CenterVertically,
-            modifier = Modifier.weight(1f).padding(end = 10.dp)
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(p.tonal1)
+                .border(0.75.dp, p.hairline, CircleShape)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .offset(x = (-6).dp, y = if (subtitle != null) (-5).dp else 0.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onBack),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.ArrowBack, "Back", tint = p.ink, modifier = Modifier.size(20.dp))
-            }
-            Spacer(Modifier.width(4.dp))
-            Column(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
-            ) {
+            Icon(Icons.Rounded.ArrowBack, "Back", tint = p.ink, modifier = Modifier.size(18.dp))
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 46.dp)
+                .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
+        ) {
+            Text(
+                text = title.uppercase(Locale.US),
+                fontFamily = KatoriFonts.Manrope,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.5.sp,
+                letterSpacing = 2.1.sp,
+                color = p.inkDim,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(1.dp))
                 Text(
-                    text = title,
-                    fontFamily = KatoriFonts.Manrope,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
-                    letterSpacing = (-0.2).sp,
-                    color = p.ink,
+                    text = subtitle,
+                    style = TextStyle(
+                        fontFamily = KatoriFonts.Manrope,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.5.sp,
+                        fontFeatureSettings = "tnum",
+                        color = p.inkSub
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        fontFamily = KatoriFonts.Manrope,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.5.sp,
-                        color = p.inkDim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         }
-        trailing?.invoke()
+
+        if (trailing != null) {
+            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                trailing()
+            }
+        }
     }
 }
 
