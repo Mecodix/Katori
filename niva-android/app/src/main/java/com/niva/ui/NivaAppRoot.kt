@@ -58,7 +58,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.RiceBowl
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -1260,7 +1260,7 @@ private fun RefinedNavDock(
 
         val tabs: List<Triple<NivaTab, ImageVector, String>> = listOf(
             Triple(NivaTab.THALI, Icons.Rounded.Restaurant, "Log"),
-            Triple(NivaTab.EXPLORE, Icons.Rounded.RiceBowl, "Foods"),
+            Triple(NivaTab.EXPLORE, Icons.Rounded.Eco, "Foods"),
             Triple(NivaTab.MORE, Icons.Rounded.MoreHoriz, "More")
         )
 

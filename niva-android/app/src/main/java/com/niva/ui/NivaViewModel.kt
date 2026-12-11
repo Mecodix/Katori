@@ -94,6 +94,7 @@ data class NivaUiState(
     val usdaCount: Int = 8217,
     val localSearchResults: List<FoodItem> = emptyList(),
     val usdaLeaderFallback: List<Pair<FoodItem, Double>> = emptyList(),
+    val isLoadingUsdaLeaders: Boolean = false,
     val usdaVersion: String = "2026-10-29",
     val rulesVersion: String = "2025.1",
     val isSyncingRules: Boolean = false,
@@ -845,7 +846,13 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
     private fun ensureOnlineFoodCached(food: FoodItem) {
         _ui.update { s ->
             if (s.foodsByCode.containsKey(food.code)) return@update s
-            val nextCached = (listOf(food) + s.cachedOnlineFoods).distinctBy { it.code }.take(120)
+            val nextCached = (listOf(food) + s.cachedOnlineFoods)
+                .distinctBy { f ->
+                    if (f.code.startsWith("DSLD_") || f.code.startsWith("OFF_")) {
+                        f.code.substringBefore("_") + "|" + f.name.trim().lowercase(Locale.US)
+                    } else f.code
+                }
+                .take(120)
             repo.saveCachedOnlineFoods(nextCached)
             val merged = buildList {
                 addAll(s.customFoods)
@@ -2155,7 +2162,11 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
                     yieldAll(custom)
                     yieldAll(cached)
                     yieldAll(dbHits)
-                }.distinctBy { it.code }
+                }.distinctBy { f ->
+                    if (f.code.startsWith("DSLD_") || f.code.startsWith("OFF_")) {
+                        f.code.substringBefore("_") + "|" + f.name.trim().lowercase(Locale.US)
+                    } else f.code
+                }
                     .filter { IfctMath.matchesDietFilter(it.tags, diet) }
             } else {
                 dbHits.asSequence()
@@ -2176,14 +2187,15 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
                 (if (nut == "enerc") IfctMath.effectiveEnergyKjPer100(f) else (f.values[nut] ?: 0.0)) > 0.0
         }
         if (hasIfct) {
-            if (cur.usdaLeaderFallback.isNotEmpty()) {
-                _ui.update { it.copy(usdaLeaderFallback = emptyList()) }
+            if (cur.usdaLeaderFallback.isNotEmpty() || cur.isLoadingUsdaLeaders) {
+                _ui.update { it.copy(usdaLeaderFallback = emptyList(), isLoadingUsdaLeaders = false) }
             }
             return
         }
+        _ui.update { it.copy(isLoadingUsdaLeaders = true) }
         leaderFallbackJob = viewModelScope.launch {
             val top = repo.topUsdaFoodsForNutrient(nut, basis, diet, limit = 50)
-            _ui.update { it.copy(usdaLeaderFallback = top) }
+            _ui.update { it.copy(usdaLeaderFallback = top, isLoadingUsdaLeaders = false) }
         }
     }
 }

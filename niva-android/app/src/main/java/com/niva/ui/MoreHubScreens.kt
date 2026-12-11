@@ -116,6 +116,7 @@ import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -636,43 +637,56 @@ fun MoreHubScreen(
         )
     }
 
-    // Safety Dialog: Existing niva_backup.json found in newly picked folder (never silently overwrite!)
+    // Safety Dialog: Existing backup found (sleek custom Niva card, tight spacing)
     val existingSummary = ui.pendingExistingBackupSummary
     if (existingSummary != null) {
-        AlertDialog(
-            onDismissRequest = { vm.dismissExistingFolderBackupPrompt() },
-            containerColor = p.tonal1,
-            titleContentColor = p.ink,
-            textContentColor = p.inkSub,
-            title = {
+        val sourceLabel = ui.pendingExistingBackupSource ?: ui.localBackupFolderName ?: "this location"
+        Dialog(onDismissRequest = { vm.dismissExistingFolderBackupPrompt() }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(p.tonal1)
+                    .border(0.8.dp, p.hairline, RoundedCornerShape(22.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
                     text = "Existing Backup Found",
                     fontFamily = NivaFonts.Signature,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
+                    fontSize = 21.sp,
                     color = p.ink
                 )
-            },
-            text = {
                 Text(
-                    text = "Found a saved backup in ${ui.pendingExistingBackupSource ?: ui.localBackupFolderName ?: "this location"} with $existingSummary. Restore it instead of overwriting?",
+                    text = "Found a saved backup in $sourceLabel with $existingSummary. Restore it instead of overwriting?",
                     fontFamily = NivaFonts.Manrope,
                     fontSize = 13.5.sp,
-                    lineHeight = 19.sp,
+                    lineHeight = 19.5.sp,
                     color = p.inkSub
                 )
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.confirmRestoreExistingFolderBackup() }) {
-                    Text("Restore Backup", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, color = p.acc)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { vm.confirmOverwriteExistingFolderBackup() }) {
-                    Text("Overwrite", fontFamily = NivaFonts.Manrope, color = p.inkSub)
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    NivaChip(
+                        backgroundColor = p.tonal2,
+                        onClick = { vm.confirmOverwriteExistingFolderBackup() },
+                        modifier = Modifier.weight(1f).height(40.dp)
+                    ) {
+                        Text("Overwrite", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub)
+                    }
+                    NivaChip(
+                        backgroundColor = p.acc,
+                        onClick = { vm.confirmRestoreExistingFolderBackup() },
+                        modifier = Modifier.weight(1.25f).height(40.dp)
+                    ) {
+                        Text("Restore", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = p.accInk)
+                    }
                 }
             }
-        )
+        }
     }
 
     // In-App GitHub Release Update Dialog with live progress & auto-installer launch
@@ -829,93 +843,46 @@ fun MoreHubScreen(
                         )
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 14.dp),
-                        verticalAlignment = Alignment.Bottom
+                        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 1.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
                         androidx.compose.foundation.Canvas(
-                            modifier = Modifier.width(30.dp).height(22.dp)
+                            modifier = Modifier.width(26.dp).height(18.dp)
                         ) {
                             val w = size.width
                             val h = size.height
-                            val dash = PathEffect.dashPathEffect(floatArrayOf(7f, 6f), 0f)
+                            val tipY = h * 0.56f
+                            val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 5f), 0f)
                             val curve = Path().apply {
-                                moveTo(w * 0.18f, 0f)
-                                cubicTo(w * 0.14f, h * 0.72f, w * 0.45f, h * 0.80f, w * 0.88f, h * 0.78f)
+                                moveTo(w * 0.16f, 0f)
+                                cubicTo(w * 0.14f, tipY, w * 0.42f, tipY, w * 0.86f, tipY)
                             }
                             drawPath(
                                 path = curve,
-                                color = p.acc.copy(alpha = 0.78f),
-                                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash)
+                                color = p.acc.copy(alpha = 0.82f),
+                                style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash)
                             )
                             val head = Path().apply {
-                                moveTo(w * 0.70f, h * 0.56f)
-                                lineTo(w * 0.92f, h * 0.78f)
-                                lineTo(w * 0.70f, h * 0.96f)
+                                moveTo(w * 0.68f, tipY - h * 0.22f)
+                                lineTo(w * 0.90f, tipY)
+                                lineTo(w * 0.68f, tipY + h * 0.22f)
                             }
                             drawPath(
                                 path = head,
-                                color = p.acc.copy(alpha = 0.88f),
-                                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                                color = p.acc.copy(alpha = 0.92f),
+                                style = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(7.dp))
                         Text(
-                            text = "SAFELY PACKED IN EVERY BACKUP",
+                            text = "Backs up Daily Logs, Custom Foods, Recipes, Targets & Theme",
                             fontFamily = NivaFonts.Manrope,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.5.sp,
-                            letterSpacing = 0.9.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.5.sp,
+                            lineHeight = 17.sp,
                             color = p.inkDim,
-                            modifier = Modifier.padding(bottom = 1.dp)
+                            modifier = Modifier.weight(1f).padding(top = 2.dp)
                         )
-                    }
-
-                    val packedItems = listOf(
-                        Triple(Icons.Rounded.Restaurant, "Daily Logs", if (ui.loggedDaysCount == 1) "1 day" else "${ui.loggedDaysCount} days"),
-                        Triple(Icons.Rounded.EditNote, "Custom Foods", "$customOnlyCount saved"),
-                        Triple(Icons.Rounded.MenuBook, "Recipes", "$recipeCount saved"),
-                        Triple(Icons.Rounded.Tune, "Targets & Theme", "Included")
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        packedItems.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
-                            ) {
-                                pair.forEach { (icon, title, meta) ->
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(11.dp))
-                                            .background(p.tonal2.copy(alpha = 0.65f))
-                                            .border(0.6.dp, p.hairline, RoundedCornerShape(11.dp))
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                    ) {
-                                        Icon(icon, null, tint = p.acc, modifier = Modifier.size(14.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = title,
-                                                fontFamily = NivaFonts.Manrope,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 11.5.sp,
-                                                color = p.ink,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = meta,
-                                                fontFamily = NivaFonts.Manrope,
-                                                fontSize = 10.5.sp,
-                                                color = p.inkDim,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
 
@@ -984,17 +951,10 @@ fun MoreHubScreen(
                             }
                             NivaChip(
                                 backgroundColor = p.tonal2,
-                                onClick = { vm.restoreLocalFolderBackup() },
-                                modifier = Modifier.weight(1f).height(36.dp)
-                            ) {
-                                Text("Restore", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
-                            }
-                            NivaChip(
-                                backgroundColor = p.tonal2,
                                 onClick = { pickBackupFolderLauncher.launch(null) },
                                 modifier = Modifier.weight(1f).height(36.dp)
                             ) {
-                                Text("Folder", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
+                                Text("Change Folder", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = p.inkSub)
                             }
                         }
                     }
@@ -1049,21 +1009,12 @@ fun MoreHubScreen(
                         )
                     }
                     if (ui.driveAutoBackupEnabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NivaChip(
-                                backgroundColor = p.tonal2,
-                                onClick = { triggerDriveAction("sync") },
-                                modifier = Modifier.weight(1f).height(38.dp)
-                            ) {
-                                Text(if (ui.isSyncingDrive) "Syncing…" else "Sync Now", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
-                            }
-                            NivaChip(
-                                backgroundColor = p.tonal2,
-                                onClick = { triggerDriveAction("restore") },
-                                modifier = Modifier.weight(1f).height(38.dp)
-                            ) {
-                                Text("Restore Cloud", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.inkSub)
-                            }
+                        NivaChip(
+                            backgroundColor = p.tonal2,
+                            onClick = { triggerDriveAction("sync") },
+                            modifier = Modifier.fillMaxWidth().height(38.dp)
+                        ) {
+                            Text(if (ui.isSyncingDrive) "Syncing…" else "Sync Now", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = p.acc)
                         }
                     }
 
@@ -1092,36 +1043,12 @@ fun MoreHubScreen(
 
                     HorizontalDivider(thickness = 0.6.dp, color = p.sep)
 
-                    // Single clean share action + optional .json file import (zero duplicate local backup buttons)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    NivaChip(
+                        backgroundColor = p.tonal2.copy(alpha = 0.7f),
+                        onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        modifier = Modifier.fillMaxWidth().height(36.dp)
                     ) {
-                        NivaChip(
-                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
-                            onClick = {
-                                val text = vm.buildShareSummaryText()
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, text)
-                                }
-                                hubContext.startActivity(Intent.createChooser(intent, "Share Daily Log"))
-                            },
-                            modifier = Modifier.weight(1.3f).height(36.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Share, null, tint = p.inkSub, modifier = Modifier.size(13.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Share Summary", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
-                            }
-                        }
-                        NivaChip(
-                            backgroundColor = p.tonal2.copy(alpha = 0.7f),
-                            onClick = { importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                            modifier = Modifier.weight(1f).height(36.dp)
-                        ) {
-                            Text("Import .json", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
-                        }
+                        Text("Import .json Backup", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = p.inkSub)
                     }
                 }
             }
@@ -1904,7 +1831,7 @@ fun LeaderboardScreen(ui: NivaUiState, vm: NivaViewModel) {
             }
         }
 
-        if (ranked.isEmpty()) {
+        if (ranked.isEmpty() && !ui.isLoadingUsdaLeaders) {
             item(key = "lb_empty_chick") {
                 EmptyBowlState(
                     nutrientName = commonName,

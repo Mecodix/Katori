@@ -819,7 +819,6 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
     BackHandler(enabled = showEditor && !ui.searchExpanded) {
         focusManager.clearFocus()
         showEditor = false
-        resetEditor()
     }
 
     Column(
@@ -841,7 +840,6 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
                         focusManager.clearFocus()
                         if (showEditor) {
                             showEditor = false
-                            resetEditor()
                         } else {
                             vm.navigateBack()
                         }

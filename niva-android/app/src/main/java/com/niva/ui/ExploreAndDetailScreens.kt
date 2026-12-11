@@ -660,7 +660,7 @@ fun ExploreScreen(
                             food.code.startsWith("DSLD_") -> "SUPPLEMENT"
                             food.code.startsWith("OFF_") -> "PACKAGED"
                             food.code.startsWith("CUST_") -> "CUSTOM"
-                            else -> food.groupName.substringAfter("·").trim().uppercase(Locale.US)
+                            else -> "IFCT"
                         }
                     }
                     Row(
