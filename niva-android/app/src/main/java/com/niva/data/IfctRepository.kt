@@ -69,7 +69,7 @@ class IfctRepository(private val context: Context) {
         val cleanSlug = repoSlug.trim().trim('/')
         if (cleanSlug.isEmpty() || !cleanSlug.contains('/')) return@withContext null
 
-        val base = "https://raw.githubusercontent.com/$cleanSlug/main/katori-android/data"
+        val base = "https://raw.githubusercontent.com/$cleanSlug/main/niva-android/data"
         val verText = httpGetText("$base/usda_version.json") ?: return@withContext null
         val remoteVer = JSONObject(verText).optString("version", "")
         if (remoteVer.isEmpty() || remoteVer <= currentVersion) return@withContext null
@@ -131,7 +131,7 @@ class IfctRepository(private val context: Context) {
     suspend fun syncNutritionRulesFromGitHub(repoSlug: String, currentVersion: String): NutritionRules? = withContext(Dispatchers.IO) {
         val cleanSlug = repoSlug.trim().trim('/')
         if (cleanSlug.isEmpty() || !cleanSlug.contains('/')) return@withContext null
-        val url = "https://raw.githubusercontent.com/$cleanSlug/main/katori-android/app/src/main/assets/nutrition_rules.json"
+        val url = "https://raw.githubusercontent.com/$cleanSlug/main/niva-android/app/src/main/assets/nutrition_rules.json"
         val text = httpGetText(url) ?: return@withContext null
         val parsed = NutritionRules.fromJson(text)
         if (parsed.version <= currentVersion) return@withContext null

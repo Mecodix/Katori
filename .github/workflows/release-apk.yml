@@ -37,7 +37,7 @@ jobs:
           fi
 
       - name: Assemble Release APK
-        working-directory: katori-android
+        working-directory: niva-android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -47,7 +47,7 @@ jobs:
       - name: Prepare Release Asset
         run: |
           TAG_NAME="${GITHUB_REF_NAME:-v1.0.0}"
-          cp katori-android/app/build/outputs/apk/release/app-release.apk "Niva-${TAG_NAME}.apk"
+          cp niva-android/app/build/outputs/apk/release/app-release.apk "Niva-${TAG_NAME}.apk"
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
