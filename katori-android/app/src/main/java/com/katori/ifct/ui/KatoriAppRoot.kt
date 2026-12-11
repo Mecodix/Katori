@@ -918,6 +918,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
                                         .clickable(enabled = !isBusy) {
                                             focusManager.clearFocus()
                                             vm.openDsldInExplore(hit)
@@ -1100,6 +1101,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
                                             .clickable {
                                                 focusManager.clearFocus()
                                                 if (ui.recipePickerMode) {
@@ -1161,6 +1163,7 @@ private fun FloatingSearchDropdown(ui: KatoriUiState, vm: KatoriViewModel) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
                                             .clickable(enabled = !isBusy) {
                                                 focusManager.clearFocus()
                                                 vm.openDsldInExplore(hit)

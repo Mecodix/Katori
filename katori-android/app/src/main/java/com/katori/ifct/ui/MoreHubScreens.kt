@@ -518,6 +518,7 @@ fun MoreHubScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.toggleHideZeros()
@@ -866,7 +867,7 @@ fun MoreHubScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(if (badge == "USDA_SYNC") Modifier.clickable { showRepoDialog = true } else Modifier)
+                                .then(if (badge == "USDA_SYNC") Modifier.clip(RoundedCornerShape(14.dp)).clickable { showRepoDialog = true } else Modifier)
                                 .padding(vertical = 7.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -1356,6 +1357,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         color = if (active) p.acc.copy(alpha = 0.55f) else p.hairline,
                                         shape = RoundedCornerShape(50)
                                     )
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         vm.setLeaderNutrient(code)
@@ -1388,6 +1390,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                     color = if (nutSearchActive) p.acc.copy(alpha = 0.55f) else p.hairline,
                                     shape = RoundedCornerShape(50)
                                 )
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     nutSearchActive = !nutSearchActive
@@ -1499,6 +1502,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
                                                 .clickable {
                                                     vm.setLeaderNutrient(n.code)
                                                     nutQuery = ""
@@ -1577,6 +1581,7 @@ fun LeaderboardScreen(ui: KatoriUiState, vm: KatoriViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
                     .clickable {
                         focusManager.clearFocus()
                         vm.cacheCatalogFood(food); vm.openFoodInExplore(food.code)
@@ -3575,6 +3580,7 @@ fun ProfileAndDataScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         vm.setProfileKey(prof.key)

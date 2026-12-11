@@ -1173,7 +1173,7 @@ fun SubRouteHeader(
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 46.dp)
-                .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
+                .then(if (onTitleClick != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onTitleClick) else Modifier)
         ) {
             Text(
                 text = title.uppercase(Locale.US),

@@ -403,6 +403,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                                                     color = if (active) p.ink.copy(alpha = 0.14f) else p.hairline,
                                                     shape = RoundedCornerShape(50)
                                                 )
+                                                .clip(RoundedCornerShape(14.dp))
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     chartMetric = key
@@ -666,6 +667,7 @@ fun TrendsScreen(ui: KatoriUiState, vm: KatoriViewModel) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     vm.openLeaderboardForNutrient(code)

@@ -250,6 +250,7 @@ fun ThaliHomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 focusManager.clearFocus()
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
