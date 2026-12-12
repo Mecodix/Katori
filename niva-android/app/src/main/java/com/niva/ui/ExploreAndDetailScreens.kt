@@ -1072,7 +1072,8 @@ fun ExploreScreen(
                                     profileKey = ui.profileKey,
                                     useKcal = ui.useKcal,
                                     indentDepth = 0,
-                                    onClick = null
+                                    onClick = null,
+                                    trpVal = IfctMath.scaledValue(food, "trp", ui.grams)
                                 )
                             }
 
@@ -1407,13 +1408,18 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                             .clickable { onTapNutrient(meta.code) }
                             .padding(horizontal = 20.dp, vertical = 14.dp)
                     ) {
+                        val isPartialVitA = meta.code in setOf("retol", "cartbeq", "cartb", "carta", "crypxb") &&
+                            getValue("vita") > 1e-6 &&
+                            (getValue("retol") + getValue("cartbeq") / 12.0) < getValue("vita") * 0.78
                         NutrientMetricRow(
                             meta = meta,
                             rawVal = getValue(meta.code),
                             profileKey = profileKey,
                             useKcal = useKcal,
                             indentDepth = adjustedDepth,
-                            onClick = null
+                            onClick = null,
+                            trpVal = getValue("trp"),
+                            isPartialBreakdown = isPartialVitA
                         )
                     }
                     if (expandedContent != null) {
@@ -1446,14 +1452,16 @@ fun NutrientMetricRow(
     profileKey: String,
     useKcal: Boolean,
     indentDepth: Int,
-    onClick: (() -> Unit)?
+    onClick: (() -> Unit)?,
+    trpVal: Double = 0.0,
+    isPartialBreakdown: Boolean = false
 ) {
     val p = LocalNivaPalette.current
     val displayName = IfctMath.commonNutrientName(meta.code, meta.name)
     val chemSub = IfctMath.chemicalNutrientSub(meta.code)
     val isUnassayed = (meta.code == "vitb12" || meta.code == "choln") && rawVal <= 0.0
     val fmt = IfctMath.formatNutrient(meta.code, rawVal, meta, useKcal)
-    val rda = if (isUnassayed) null else IfctMath.getRdaInfo(meta.code, rawVal, meta, profileKey, useKcal)
+    val rda = if (isUnassayed) null else IfctMath.getRdaInfo(meta.code, rawVal, meta, profileKey, useKcal, trpVal = trpVal)
     val pct = rda?.pct
     val targetBarFraction = ((pct ?: 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
     val barFraction: Float by animateFloatAsState(
@@ -1510,9 +1518,15 @@ fun NutrientMetricRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    if (chemSub != null && !displayName.contains(chemSub, ignoreCase = true)) {
+                    val effChemSub = when {
+                        meta.code == "nia" && trpVal > 0.0 -> "Niacin Eq"
+                        isPartialBreakdown && chemSub != null -> "$chemSub (partial)"
+                        isPartialBreakdown -> "partial"
+                        else -> chemSub
+                    }
+                    if (effChemSub != null && !displayName.contains(effChemSub, ignoreCase = true)) {
                         Text(
-                            text = chemSub,
+                            text = effChemSub,
                             fontFamily = NivaFonts.Manrope,
                             fontSize = 12.5.sp,
                             color = p.inkDim,
@@ -1541,6 +1555,14 @@ fun NutrientMetricRow(
                         withStyle(tightSpace) { append(" ") }
                         withStyle(SpanStyle(fontFamily = NivaFonts.Manrope, color = p.inkSub, fontWeight = FontWeight.Medium, fontSize = 12.5.sp)) {
                             append(fmt.unit)
+                        }
+                        if (meta.code == "nia" && trpVal > 0.0) {
+                            val trpEqMg = (trpVal / 60.0) * 1000.0
+                            if (trpEqMg >= 0.1) {
+                                withStyle(SpanStyle(fontFamily = NivaFonts.Manrope, color = p.inkDim, fontWeight = FontWeight.Normal, fontSize = 12.sp)) {
+                                    append(" (+${String.format(Locale.US, "%.1f", trpEqMg)} Trp)")
+                                }
+                            }
                         }
                     }
                     val targetRaw = rda?.targetStr

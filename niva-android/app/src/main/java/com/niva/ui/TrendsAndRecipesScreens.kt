@@ -101,7 +101,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.niva.model.CookingMethod
 import com.niva.model.FoodItem
-import com.niva.model.PrepMethod
 import com.niva.model.RecipeRetentionEngine
 import com.niva.model.IfctConstants
 import com.niva.model.IfctMath
@@ -747,10 +746,11 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val listState = rememberLazyListState()
+    val savedListState = rememberLazyListState()
+    val editorListState = rememberLazyListState()
 
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (listState.isScrollInProgress) focusManager.clearFocus()
+    LaunchedEffect(savedListState.isScrollInProgress, editorListState.isScrollInProgress) {
+        if (savedListState.isScrollInProgress || editorListState.isScrollInProgress) focusManager.clearFocus()
     }
 
     val savedRecipes = remember(ui.customFoods) { ui.customFoods.filter { it.code.startsWith("REC_") } }
@@ -766,7 +766,6 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
     var servingsText by remember { mutableStateOf("1") }
     var cookedWeightText by remember { mutableStateOf("") }
     var cookingMethod by remember { mutableStateOf(CookingMethod.CURRY_PRESSURE) }
-    var prepMethod by remember { mutableStateOf(PrepMethod.NONE) }
     val ingredients = remember { mutableStateListOf<Pair<FoodItem, Int>>() }
 
     fun resetEditor() {
@@ -775,7 +774,6 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
         servingsText = "1"
         cookedWeightText = ""
         cookingMethod = CookingMethod.CURRY_PRESSURE
-        prepMethod = PrepMethod.NONE
         ingredients.clear()
     }
 
@@ -804,8 +802,6 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
                 cookedWeightText = if (cw > 0) cw.toString() else ""
                 val mid = obj.optString("m", "")
                 cookingMethod = CookingMethod.values().firstOrNull { it.id == mid } ?: CookingMethod.CURRY_PRESSURE
-                val pid = obj.optString("p", "none")
-                prepMethod = PrepMethod.values().firstOrNull { it.id == pid } ?: PrepMethod.NONE
                 val arr = obj.optJSONArray("ing")
                 if (arr != null) {
                     for (i in 0 until arr.length()) {
@@ -890,7 +886,7 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
             // LIST-FIRST VIEW
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
-                    state = listState,
+                    state = savedListState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(top = 10.dp, bottom = navBottom + 36.dp)
                 ) {
@@ -980,20 +976,17 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
                         }
                     }
                 }
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2)
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = savedListState.firstVisibleItemIndex > 0 || savedListState.firstVisibleItemScrollOffset > 2)
             }
         } else {
             // BORDERLESS MULTI-INGREDIENT RECIPE EDITOR (FAO/INFOODS Mixed Method + USDA Release 6 %TR)
             val servings = (servingsText.toIntOrNull() ?: 1).coerceIn(1, 20)
             val measuredCooked = cookedWeightText.toIntOrNull()?.takeIf { it > 0 }
-            val hasPhytateIng = RecipeRetentionEngine.hasPhytateRichIngredient(ingredients.toList())
-            val effectivePrep = if (hasPhytateIng) prepMethod else PrepMethod.NONE
             val mixed = RecipeRetentionEngine.computeMixedMethodRecipe(
                 ingredients = ingredients.toList(),
                 servings = servings,
                 method = cookingMethod,
-                measuredCookedGrams = measuredCooked,
-                prepMethod = effectivePrep
+                measuredCookedGrams = measuredCooked
             )
             val rawTotalGrams = ingredients.sumOf { it.second }
             val totalGrams = if (ingredients.isEmpty()) 0 else mixed.cookedWeightGrams
@@ -1018,7 +1011,7 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
 
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
-                    state = listState,
+                    state = editorListState,
                     modifier = Modifier.fillMaxSize().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() },
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = navBottom + 104.dp)
                 ) {
@@ -1376,57 +1369,11 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
                                 )
                             }
 
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = hasPhytateIng,
-                                enter = fadeIn(tween(180, easing = NivaEasing)) + expandVertically(tween(220, easing = NivaEasing)),
-                                exit = fadeOut(tween(140, easing = NivaEasing)) + shrinkVertically(tween(180, easing = NivaEasing))
-                            ) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                                    Text("PRE-COOK PREP (PHYTATE)", fontFamily = NivaFonts.Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 0.8.sp, color = p.inkDim)
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        PrepMethod.values().forEach { pm ->
-                                            val active = prepMethod == pm
-                                            NivaChip(
-                                                active = active,
-                                                backgroundColor = if (active) (if (p.isDark) Color(0xFF2A2724) else p.tonal2) else p.tonal1,
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    prepMethod = pm
-                                                },
-                                                modifier = Modifier.height(34.dp)
-                                            ) {
-                                                Text(
-                                                    text = pm.label,
-                                                    fontFamily = NivaFonts.Manrope,
-                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                                    fontSize = 13.sp,
-                                                    color = if (active) p.acc else p.inkSub,
-                                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (prepMethod != PrepMethod.NONE) {
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(
-                                            text = prepMethod.shortHint,
-                                            fontFamily = NivaFonts.Manrope,
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.5.sp,
-                                            color = p.inkSub
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
 
-                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 2)
+                TopScrollFade(modifier = Modifier.align(Alignment.TopCenter), visible = editorListState.firstVisibleItemIndex > 0 || editorListState.firstVisibleItemScrollOffset > 2)
 
                 // Pinned Bottom Primary Capsule CTA
                 Box(
@@ -1466,12 +1413,10 @@ fun RecipeBuilderScreen(ui: NivaUiState, vm: NivaViewModel) {
                                     servings = servings,
                                     ingredients = ingredients.toList(),
                                     cookingMethod = cookingMethod,
-                                    prepMethod = effectivePrep,
                                     measuredCookedGrams = measuredCooked,
                                     addToLogNow = editingRecipeCode == null,
                                     editingCode = editingRecipeCode
                                 )
-                                resetEditor()
                                 showEditor = false
                             },
                         contentAlignment = Alignment.Center

@@ -18,13 +18,6 @@ enum class CookingMethod(val id: String, val label: String, val shortHint: Strin
     RAW("raw", "No Heat", "No heat or water loss — 100% of original vitamins, minerals, and raw weight are preserved.")
 }
 
-/** Traditional Indian grain/legume prep steps that activate phytase and reduce phytic acid (phytac). */
-enum class PrepMethod(val id: String, val label: String, val phytateRetention: Double, val shortHint: String) {
-    NONE("none", "Standard", 1.0, "No soaking, sprouting, or fermentation — raw phytate levels unchanged."),
-    SOAKED("soaked", "Soaked", 0.72, "Overnight soaking cuts ~28% of phytic acid in dals, beans, and grains."),
-    SPROUTED("sprouted", "Sprouted", 0.55, "Germination activates endogenous phytase — reduces phytic acid by ~45%."),
-    FERMENTED("fermented", "Fermented", 0.45, "Idli, dosa, or dhokla batter fermentation breaks down ~55% of phytic acid.")
-}
 
 private enum class RetentionGroup {
     GRAIN, LEGUME, GREENS, VEG_ROOT, DAIRY, EGG, MEAT_POULTRY, FISH, NUT_SEED, OIL_FAT
@@ -61,17 +54,11 @@ object RecipeRetentionEngine {
         ) {
             return false
         }
-        val lower = food.name.lowercase(Locale.US)
+        val lower = food.name.lowercase(Locale.US).replace("parboiled", "")
         if (PRECOOKED_KEYWORDS.any { it in lower }) return false
         return true
     }
 
-    /** Returns true if any ingredient is a grain, legume, or nut/seed that benefits from soaking/sprouting/fermentation. */
-    fun hasPhytateRichIngredient(ingredients: List<Pair<FoodItem, Int>>): Boolean =
-        ingredients.any { (food, _) ->
-            val g = classifyGroup(food)
-            g == RetentionGroup.GRAIN || g == RetentionGroup.LEGUME || g == RetentionGroup.NUT_SEED
-        }
 
     private fun classifyGroup(food: FoodItem): RetentionGroup {
         val code = food.code
@@ -138,7 +125,7 @@ object RecipeRetentionEngine {
                 CookingMethod.BOIL_DRAINED -> when (nutrientCode) {
                     "ca" -> 0.95; "fe" -> 0.75; "mg" -> 0.85; "p" -> 0.85; "k" -> 0.30; "na" -> 0.50; "cu" -> 0.90
                     "vitc" -> 0.70; "thia" -> 0.65; "ribf" -> 0.75; "nia" -> 0.65; "vitb6c" -> 0.80
-                    "folsum" -> 0.70; "pantac" -> 0.70; "choln" -> 0.90; "phytac" -> 0.85; "vita", "cartb" -> 0.95; else -> 1.0
+                    "folsum" -> 0.70; "pantac" -> 0.70; "choln" -> 0.90; "vita", "cartb" -> 0.95; else -> 1.0
                 }
                 // USDA 0433 Sautéed + Simmered / Roti
                 CookingMethod.SAUTE_SABZI, CookingMethod.ROAST_BAKE -> when (nutrientCode) {
@@ -315,8 +302,7 @@ object RecipeRetentionEngine {
         ingredients: List<Pair<FoodItem, Int>>,
         servings: Int,
         method: CookingMethod,
-        measuredCookedGrams: Int?,
-        prepMethod: PrepMethod = PrepMethod.NONE
+        measuredCookedGrams: Int?
     ): MixedMethodRecipeResult {
         val safeServings = servings.coerceIn(1, 20)
         val rawTotalGrams = ingredients.sumOf { it.second }.coerceAtLeast(1)
@@ -332,12 +318,8 @@ object RecipeRetentionEngine {
             if (isRaw) rawCount++
             val group = classifyGroup(food)
 
-            val isPhytateSource = group == RetentionGroup.GRAIN || group == RetentionGroup.LEGUME || group == RetentionGroup.NUT_SEED
             for ((k, v) in food.values) {
-                var rf = if (isRaw) retentionFactor(group, method, k) else 1.0
-                if (k == "phytac" && isPhytateSource && prepMethod != PrepMethod.NONE) {
-                    rf *= prepMethod.phytateRetention
-                }
+                val rf = if (isRaw) retentionFactor(group, method, k) else 1.0
                 totalValues[k] = (totalValues[k] ?: 0.0) + (v * mult * rf)
             }
             // Fallback energy for oils where raw enerc is missing

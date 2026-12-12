@@ -98,6 +98,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -235,7 +242,7 @@ fun NivaAppRoot(
                         }
                         val slidePx = with(LocalDensity.current) { 44.dp.toPx() }
                         val tabAlphaSpec = if (isSubOpen) snap<Float>() else tween<Float>(240, easing = NivaEasing)
-                        val tabSpringSpec = if (isSubOpen) snap<Float>() else spring<Float>(dampingRatio = 0.86f, stiffness = 360f)
+                        val tabSpringSpec = if (isSubOpen) snap<Float>() else spring<Float>(dampingRatio = 0.94f, stiffness = 420f)
 
                         val logAlpha by animateFloatAsState(if (logActive) 1f else 0f, tabAlphaSpec, label = "tabAlphaLog")
                         val logScale by animateFloatAsState(if (logActive) 1f else 0.972f, tabSpringSpec, label = "tabScaleLog")
@@ -1254,27 +1261,27 @@ private fun RefinedNavDock(
         val barWidth = 22.dp
         val barOffset: Dp by animateDpAsState(
             targetValue = segW * selectedIdx + (segW - barWidth) / 2,
-            animationSpec = spring<Dp>(dampingRatio = 0.74f, stiffness = 360f),
+            animationSpec = tween<Dp>(durationMillis = 240, easing = NivaEasing),
             label = "navBarOffset"
         )
 
-        val tabs: List<Triple<NivaTab, ImageVector, String>> = listOf(
-            Triple(NivaTab.THALI, Icons.Rounded.Restaurant, "Log"),
-            Triple(NivaTab.EXPLORE, Icons.Rounded.Eco, "Foods"),
-            Triple(NivaTab.MORE, Icons.Rounded.MoreHoriz, "More")
+        val tabs = listOf(
+            NivaTab.THALI to "Log",
+            NivaTab.EXPLORE to "Foods",
+            NivaTab.MORE to "More"
         )
 
         Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            tabs.forEach { (tab, icon, label) ->
+            tabs.forEach { (tab, label) ->
                 val active = activeTab == tab
                 val tint by animateColorAsState(
                     targetValue = if (active) p.acc else p.inkDim,
-                    animationSpec = tween(220),
+                    animationSpec = tween(220, easing = NivaEasing),
                     label = "navTint_${tab.name}"
                 )
                 val itemScale: Float by animateFloatAsState(
-                    targetValue = if (active) 1.04f else 1f,
-                    animationSpec = spring<Float>(dampingRatio = 0.72f, stiffness = 380f),
+                    targetValue = if (active) 1.03f else 1f,
+                    animationSpec = tween<Float>(durationMillis = 200, easing = NivaEasing),
                     label = "navScale_${tab.name}"
                 )
                 Row(
@@ -1289,12 +1296,16 @@ private fun RefinedNavDock(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = tint,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    when (tab) {
+                        NivaTab.THALI -> NivaLogBowlIcon(tint = tint, active = active, modifier = Modifier.size(19.dp))
+                        NivaTab.EXPLORE -> NivaFoodsSproutIcon(tint = tint, active = active, modifier = Modifier.size(19.dp))
+                        NivaTab.MORE -> Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = label,
+                            tint = tint,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = label,
@@ -1476,6 +1487,117 @@ fun DatabaseSourceBadge(label: String) {
             letterSpacing = 0.2.sp,
             color = fg,
             maxLines = 1
+        )
+    }
+}
+
+
+/** Custom-crafted Niva steaming-bowl vector icon for the Log tab (matches Niva's obsidian bowl mark). */
+@Composable
+private fun NivaLogBowlIcon(tint: Color, active: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = (w * 0.095f).coerceAtLeast(1.4f)
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        // Subtle warm fill inside bowl when active
+        val bowlTopY = h * 0.46f
+        val bowlH = h * 0.42f
+        val bowlRectLeft = w * 0.12f
+        val bowlRectW = w * 0.76f
+        if (active) {
+            drawArc(
+                color = tint.copy(alpha = 0.18f),
+                startAngle = 0f,
+                sweepAngle = 180f,
+                useCenter = true,
+                topLeft = Offset(bowlRectLeft, bowlTopY - bowlH * 0.5f),
+                size = Size(bowlRectW, bowlH * 1.45f)
+            )
+        }
+
+        // Bowl rim line
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.10f, bowlTopY),
+            end = Offset(w * 0.90f, bowlTopY),
+            strokeWidth = sw,
+            cap = StrokeCap.Round
+        )
+
+        // Bowl lower curve
+        drawArc(
+            color = tint,
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(bowlRectLeft, bowlTopY - bowlH * 0.5f),
+            size = Size(bowlRectW, bowlH * 1.45f),
+            style = stroke
+        )
+
+        // Minimalist base foot
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.36f, h * 0.92f),
+            end = Offset(w * 0.64f, h * 0.92f),
+            strokeWidth = sw,
+            cap = StrokeCap.Round
+        )
+
+        // Two gentle curved steam wisps
+        val steam1 = Path().apply {
+            moveTo(w * 0.38f, h * 0.32f)
+            quadraticTo(w * 0.34f, h * 0.21f, w * 0.41f, h * 0.12f)
+        }
+        val steam2 = Path().apply {
+            moveTo(w * 0.62f, h * 0.32f)
+            quadraticTo(w * 0.58f, h * 0.21f, w * 0.65f, h * 0.12f)
+        }
+        drawPath(steam1, color = tint, style = stroke)
+        drawPath(steam2, color = tint, style = stroke)
+    }
+}
+
+/** Custom-crafted Niva botanical nutrition sprout icon for the Foods tab. */
+@Composable
+private fun NivaFoodsSproutIcon(tint: Color, active: Boolean, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = (w * 0.095f).coerceAtLeast(1.4f)
+        val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        // Organic right leaf
+        val rightLeaf = Path().apply {
+            moveTo(w * 0.50f, h * 0.62f)
+            cubicTo(w * 0.50f, h * 0.28f, w * 0.68f, h * 0.16f, w * 0.88f, h * 0.18f)
+            cubicTo(w * 0.88f, h * 0.44f, w * 0.72f, h * 0.60f, w * 0.50f, h * 0.62f)
+            close()
+        }
+        // Organic left leaf
+        val leftLeaf = Path().apply {
+            moveTo(w * 0.50f, h * 0.68f)
+            cubicTo(w * 0.30f, h * 0.66f, w * 0.14f, h * 0.52f, w * 0.14f, h * 0.32f)
+            cubicTo(w * 0.32f, h * 0.32f, w * 0.48f, h * 0.44f, w * 0.50f, h * 0.68f)
+            close()
+        }
+
+        if (active) {
+            drawPath(rightLeaf, color = tint.copy(alpha = 0.20f))
+            drawPath(leftLeaf, color = tint.copy(alpha = 0.20f))
+        }
+        drawPath(rightLeaf, color = tint, style = stroke)
+        drawPath(leftLeaf, color = tint, style = stroke)
+
+        // Grounded central stem
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.50f, h * 0.62f),
+            end = Offset(w * 0.50f, h * 0.90f),
+            strokeWidth = sw,
+            cap = StrokeCap.Round
         )
     }
 }

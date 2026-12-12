@@ -598,8 +598,8 @@ fun TopScrollFade(
                 Brush.verticalGradient(
                     colorStops = arrayOf(
                         0.0f to p.bg,
-                        0.32f to p.bg.copy(alpha = 0.90f),
-                        0.68f to p.bg.copy(alpha = 0.42f),
+                        0.45f to p.bg,
+                        0.78f to p.bg.copy(alpha = 0.55f),
                         1.0f to Color.Transparent
                     )
                 )

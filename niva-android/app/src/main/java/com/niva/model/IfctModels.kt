@@ -77,7 +77,30 @@ data class RatioCardData(val label: String, val value: String, val subtitle: Str
 data class RegionalName(val language: String, val name: String)
 
 @Immutable
-data class ThaliEntry(val code: String, val grams: Int, val eaten: Boolean = false)
+enum class MealSlot(val id: String, val label: String) {
+    BREAKFAST("breakfast", "Breakfast"),
+    LUNCH("lunch", "Lunch"),
+    DINNER("dinner", "Dinner"),
+    SNACKS("snacks", "Snacks");
+
+    companion object {
+        fun fromId(id: String?): MealSlot =
+            values().firstOrNull { it.id.equals(id, ignoreCase = true) } ?: LUNCH
+
+        fun defaultForCurrentHour(): MealSlot {
+            val h = try { java.time.LocalTime.now().hour } catch (_: Exception) { 13 }
+            return when (h) {
+                in 4..10 -> BREAKFAST
+                in 11..15 -> LUNCH
+                in 16..18 -> SNACKS
+                else -> DINNER
+            }
+        }
+    }
+}
+
+@Immutable
+data class ThaliEntry(val code: String, val grams: Int, val eaten: Boolean = false, val meal: String = "lunch")
 
 @Immutable
 data class ChapterSpec(val id: String, val label: String)
@@ -1100,9 +1123,9 @@ object IfctMath {
         if (target == null && meta?.rdaMale != null) {
             target = if (meta.rdaMale < 0.0) abs(meta.rdaMale) * t.weightKg else meta.rdaMale
         }
-        // Vitamin A UL applies ONLY to preformed Retinol (retol), and Folate UL applies ONLY to synthetic folic acid (never natural food folate)!
+        // Vitamin A UL applies ONLY to preformed Retinol (retol); Folate & Niacin ULs apply ONLY to synthetic/supplemental forms (never natural whole foods)!
         val ul = when (code) {
-            "vita", "folsum" -> null
+            "vita", "folsum", "nia" -> null
             else -> IfctConstants.activeRules.upperLimitsGrams[code] ?: meta?.upperLimit
         }
         if (target == null && ul == null) return null
@@ -1241,26 +1264,10 @@ object IfctMath {
         val zNote = if (zn > 0 && cu > 0) when { zn / cu in 8.0..15.0 -> "Ideal"; zn / cu > 15 -> "Zn-heavy"; else -> "Cu-rich" } else "—"
 
         val ratios = mutableListOf(
-            RatioCardData("Protein Quality (AAS)", eaaVal, eaaSub),
-            RatioCardData("Omega-6 : Omega-3", oVal, oNote),
-            RatioCardData("Potassium : Sodium", kVal, kNote),
-            RatioCardData("Calcium : Magnesium", cVal, cNote),
-            RatioCardData("Zinc : Copper", zVal, zNote)
+            RatioCardData("Protein Quality (AAS)", eaaVal, eaaSub)
         )
 
-        // Direct Long-Chain Omega-3 (EPA + DHA) vs Plant ALA (ICMR-NIN 2024)
-        val epaDhaMg = (getVal("f20d5n3") + getVal("f22d6n3")) * 1000.0
-        if (epaDhaMg > 0.0 || o3 > 0.0) {
-            val edVal = if (epaDhaMg >= 1.0) "${epaDhaMg.roundToInt()} mg" else "0 mg"
-            val edNote = when {
-                epaDhaMg >= 250.0 -> "Direct ω-3 met"
-                epaDhaMg >= 1.0 -> "Target ≥250 mg"
-                else -> "Plant ALA only"
-            }
-            ratios.add(RatioCardData("Direct EPA + DHA", edVal, edNote))
-        }
-
-        // Live Miller Trivariate Absorbed Zinc + EFSA/WHO Phytate:Zinc Molar Ratio
+        // Live Miller Trivariate Absorbed Zinc + EFSA/WHO Phytate:Zinc Molar Ratio (surfaced early)
         val phyt = getVal("phytac")
         if (phyt > 0.0 && zn > 0.0) {
             val phyZnMolar = (phyt / MW_PHYTATE) / (zn / MW_ZINC)
@@ -1278,6 +1285,23 @@ object IfctMath {
             ratios.add(RatioCardData("Phytate : Zinc", pzVal, pzNote))
         }
 
+        // Direct Long-Chain Omega-3 (EPA + DHA) vs Plant ALA (ICMR-NIN 2024)
+        val epaDhaMg = (getVal("f20d5n3") + getVal("f22d6n3")) * 1000.0
+        if (epaDhaMg > 0.0 || o3 > 0.0) {
+            val edVal = if (epaDhaMg >= 1.0) "${epaDhaMg.roundToInt()} mg" else "0 mg"
+            val edNote = when {
+                epaDhaMg >= 250.0 -> "Direct ω-3 met"
+                epaDhaMg >= 1.0 -> "Target ≥250 mg"
+                else -> "Plant ALA only"
+            }
+            ratios.add(RatioCardData("Direct EPA + DHA", edVal, edNote))
+        }
+
+        ratios.add(RatioCardData("Omega-6 : Omega-3", oVal, oNote))
+        ratios.add(RatioCardData("Potassium : Sodium", kVal, kNote))
+        ratios.add(RatioCardData("Calcium : Magnesium", cVal, cNote))
+        ratios.add(RatioCardData("Zinc : Copper", zVal, zNote))
+
         return ratios
     }
 
@@ -1289,6 +1313,41 @@ object IfctMath {
      * - ICMR-NIN 2024 Saturated Fat Quality Guardrail (<7% kcal)
      * - Oxalate Calcium Binding, Fat-Soluble Vitamin Absorption, and Vitamin D–Calcium Synergy
      */
+    /** Computes a single crisp per-meal bioavailability micro-note for the Home meal section (or null if clean). */
+    fun computeMealMicroNote(
+        mealEntries: List<ThaliEntry>,
+        foodsByCode: Map<String, FoodItem>
+    ): String? {
+        if (mealEntries.isEmpty()) return null
+        var phytG = 0.0; var feG = 0.0; var vitcG = 0.0; var polyphG = 0.0; var caG = 0.0
+        for (e in mealEntries) {
+            val f = foodsByCode[e.code] ?: continue
+            val m = e.grams / 100.0
+            phytG += (f.values["phytac"] ?: 0.0) * m
+            feG += (f.values["fe"] ?: 0.0) * m
+            vitcG += (f.values["vitc"] ?: 0.0) * m
+            polyphG += (f.values["polyph"] ?: 0.0) * m
+            caG += (f.values["ca"] ?: 0.0) * m
+        }
+        val r = IfctConstants.activeRules
+        if (phytG > 0.0 && feG >= 0.0025) {
+            val phyFe = (phytG / MW_PHYTATE) / (feG / MW_IRON)
+            val vitcFe = (vitcG / MW_VITC) / (feG / MW_IRON)
+            val target = if (phyFe > r.phyFeHigh) r.vitcFeHighTarget else r.vitcFeTarget
+            if (phyFe > r.phyFeAlert && vitcFe < target) {
+                val needMg = ((target * (feG / MW_IRON) * MW_VITC - vitcG) * 1000.0).coerceAtLeast(15.0).roundToInt()
+                return "Add ~${needMg} mg Vit C (lemon/amla) to unlock iron (Phy:Fe ${String.format(Locale.US, "%.1f", phyFe)}:1)"
+            }
+        }
+        if (feG >= 0.003 && polyphG >= 0.12) {
+            return "Polyphenols with iron — keep tea or coffee 45–60 min apart"
+        }
+        if (feG >= 0.0035 && caG >= 0.35 && phytG > 0.0) {
+            return "Calcium & iron logged together — space dairy 1 hr apart"
+        }
+        return null
+    }
+
     private fun isCerealOrMilletFood(food: FoodItem): Boolean {
         if (food.code.startsWith("A")) return true
         val g = food.groupName.lowercase(Locale.US)
@@ -1323,6 +1382,19 @@ object IfctMath {
             val fmt = formatNutrient("retol", retolVal, nutrientsByCode["retol"], useKcal)
             uls.add("Preformed Vitamin A (${fmt.value} ${fmt.unit})")
         }
+        // Synthetic/Supplemental Niacin UL (35 mg = 0.035 g) — applies ONLY to supplements, never whole-food niacin
+        if (entries.isNotEmpty() && foodsByCode.isNotEmpty()) {
+            var suppNiaG = 0.0
+            for (e in entries) {
+                val f = foodsByCode[e.code] ?: continue
+                if (f.code.startsWith("DSLD_") || isTabletSupplement(f)) {
+                    suppNiaG += (f.values["nia"] ?: 0.0) * (e.grams / 100.0)
+                }
+            }
+            if (suppNiaG > 0.035) {
+                uls.add("Supplemental Niacin (${String.format(Locale.US, "%.1f", suppNiaG * 1000.0)} mg)")
+            }
+        }
         for (c in IfctConstants.CORE_MICROS) {
             if (c == "vita") continue
             val meta = nutrientsByCode[c] ?: continue
@@ -1337,21 +1409,64 @@ object IfctMath {
             out.add(BioNudge("Upper Limit Alert", uls.joinToString(", "), isWarning = true))
         }
 
-        // 2. Hurrell & Egli Phytate:Iron & Vitamin C:Iron Molar Ratio (exact stoichiometry)
+        // 2. Per-Meal Hurrell & Egli Phytate:Iron, Polyphenol:Iron, and Calcium:Iron Timing
         val phytG = totals["phytac"] ?: 0.0
         val feG = totals["fe"] ?: 0.0
         val vitcG = totals["vitc"] ?: 0.0
-        if (phytG > 0.0 && feG > 0.002) {
+        val r = IfctConstants.activeRules
+        if (entries.isNotEmpty() && foodsByCode.isNotEmpty()) {
+            val byMeal = entries.groupBy { MealSlot.fromId(it.meal) }
+            for (slot in MealSlot.values()) {
+                val mEntries = byMeal[slot] ?: continue
+                var mPhyt = 0.0; var mFe = 0.0; var mVitc = 0.0; var mPoly = 0.0; var mCa = 0.0
+                for (e in mEntries) {
+                    val f = foodsByCode[e.code] ?: continue
+                    val mult = e.grams / 100.0
+                    mPhyt += (f.values["phytac"] ?: 0.0) * mult
+                    mFe += (f.values["fe"] ?: 0.0) * mult
+                    mVitc += (f.values["vitc"] ?: 0.0) * mult
+                    mPoly += (f.values["polyph"] ?: 0.0) * mult
+                    mCa += (f.values["ca"] ?: 0.0) * mult
+                }
+                if (mPhyt > 0.0 && mFe >= 0.0025) {
+                    val phyFe = (mPhyt / MW_PHYTATE) / (mFe / MW_IRON)
+                    val vitcFe = (mVitc / MW_VITC) / (mFe / MW_IRON)
+                    val targetVitc = if (phyFe > r.phyFeHigh) r.vitcFeHighTarget else r.vitcFeTarget
+                    if (phyFe > r.phyFeAlert && vitcFe < targetVitc) {
+                        val neededMg = ((targetVitc * (mFe / MW_IRON) * MW_VITC - mVitc) * 1000.0).coerceAtLeast(15.0).roundToInt()
+                        out.add(
+                            BioNudge(
+                                "${slot.label}: Iron Bioavailability (Phy:Fe ${String.format(Locale.US, "%.1f", phyFe)}:1)",
+                                "Phytates inhibit non-heme iron in ${slot.label.lowercase(Locale.US)}—add ~${neededMg} mg Vitamin C (lemon, amla, or guava) with this meal."
+                            )
+                        )
+                    }
+                }
+                if (mFe >= 0.003 && mPoly >= 0.12) {
+                    out.add(
+                        BioNudge(
+                            "${slot.label}: Polyphenol Iron Timing",
+                            "High polyphenols (${(mPoly * 1000.0).roundToInt()} mg) logged in ${slot.label.lowercase(Locale.US)}—keep tea or coffee 45–60 min away from iron-rich meals."
+                        )
+                    )
+                } else if (mFe >= 0.0035 && mCa >= 0.35 && mPhyt > 0.0) {
+                    out.add(
+                        BioNudge(
+                            "${slot.label}: Calcium & Iron Separation",
+                            "High calcium (${(mCa * 1000.0).roundToInt()} mg) logged with iron in ${slot.label.lowercase(Locale.US)}—space milk, paneer, or calcium 1–2 hrs apart."
+                        )
+                    )
+                }
+            }
+        } else if (phytG > 0.0 && feG > 0.002) {
             val phyFeMolar = (phytG / MW_PHYTATE) / (feG / MW_IRON)
             val vitcFeMolar = (vitcG / MW_VITC) / (feG / MW_IRON)
-            val r = IfctConstants.activeRules
             val targetVitcRatio = if (phyFeMolar > r.phyFeHigh) r.vitcFeHighTarget else r.vitcFeTarget
             if (phyFeMolar > r.phyFeAlert && vitcFeMolar < targetVitcRatio) {
                 val neededVitcMg = ((targetVitcRatio * (feG / MW_IRON) * MW_VITC - vitcG) * 1000.0).coerceAtLeast(15.0).roundToInt()
-                val ratioStr = String.format(Locale.US, "%.1f", phyFeMolar)
                 out.add(
                     BioNudge(
-                        "Iron Bioavailability (Phy:Fe $ratioStr:1)",
+                        "Iron Bioavailability (Phy:Fe ${String.format(Locale.US, "%.1f", phyFeMolar)}:1)",
                         "Phytates inhibit non-heme iron—add ~${neededVitcMg} mg Vitamin C (lemon, amla, or guava) to reach the ${targetVitcRatio.toInt()}:1 absorption ratio."
                     )
                 )
@@ -1408,25 +1523,6 @@ object IfctMath {
         val caPct = getRdaInfo("ca", totals["ca"] ?: 0.0, nutrientsByCode["ca"], profileKey, useKcal)?.pct ?: 0.0
         if (caPct >= 50.0 && vitdPct < 25.0) {
             out.add(BioNudge("Vitamin D & Calcium Synergy", "Calcium is strong (${caPct.roundToInt()}%), but Vitamin D is low (${vitdPct.roundToInt()}%)—sunlight or Vitamin D3 improves absorption."))
-        }
-
-        // 8. Polyphenol & High-Calcium Non-Heme Iron Timing (Hallberg & Hulthén)
-        val polyphMg = (totals["polyph"] ?: 0.0) * 1000.0
-        val caMg = (totals["ca"] ?: 0.0) * 1000.0
-        if (feG >= 0.005 && polyphMg >= 150.0) {
-            out.add(
-                BioNudge(
-                    "Polyphenol Iron Timing",
-                    "High polyphenols (${polyphMg.roundToInt()} mg) bind non-heme iron when eaten together—keep tea or coffee 45–60 min away from iron-rich meals."
-                )
-            )
-        } else if (feG >= 0.006 && caMg >= 700.0 && phytG > 0.0) {
-            out.add(
-                BioNudge(
-                    "Calcium & Iron Separation",
-                    "High calcium (${caMg.roundToInt()} mg) competes with iron in the same meal—space milk, paneer, or calcium tablets away from iron-rich dals or greens."
-                )
-            )
         }
 
         // 9. Direct EPA + DHA vs Plant ALA (ICMR-NIN 2024 vegetarian n-3 gap)
@@ -1497,11 +1593,14 @@ object IfctMath {
             }
 
             val totalLeuG = totals["leu"] ?: 0.0
-            if (body.usePersonal && (body.proteinTier == "muscle" || body.proteinTier == "cut") && totalProtG >= 45.0 && totalLeuG > 0.5 && maxSingleItemLeuG < 1.8) {
+            val maxMealLeuG = entries.groupBy { MealSlot.fromId(it.meal) }.values.maxOfOrNull { mealList ->
+                mealList.sumOf { e -> (foodsByCode[e.code]?.values?.get("leu") ?: 0.0) * (e.grams / 100.0) }
+            } ?: maxSingleItemLeuG
+            if (body.usePersonal && (body.proteinTier == "muscle" || body.proteinTier == "cut") && totalProtG >= 45.0 && totalLeuG > 0.5 && maxMealLeuG < 2.0) {
                 out.add(
                     BioNudge(
                         "Per-Meal Leucine",
-                        "Protein is spread across smaller items—clustering ~25–30g protein (paneer, eggs, whey, chicken, or tofu) in one meal hits the ~2.5g leucine MPS trigger."
+                        "No single meal hit ~2.0–2.5g leucine yet—clustering ~25–30g protein (paneer, eggs, whey, chicken, or tofu) in one sitting maximizes muscle protein synthesis."
                     )
                 )
             }

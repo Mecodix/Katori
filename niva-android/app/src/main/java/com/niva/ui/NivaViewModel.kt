@@ -18,7 +18,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import com.niva.model.BioNudge
 import com.niva.model.CookingMethod
-import com.niva.model.PrepMethod
 import com.niva.model.RecipeRetentionEngine
 import com.niva.model.FoodItem
 import com.niva.model.GapSuggestion
@@ -26,6 +25,7 @@ import com.niva.model.IfctConstants
 import com.niva.model.IfctDatabase
 import com.niva.model.IfctMath
 import com.niva.model.RatioCardData
+import com.niva.model.MealSlot
 import com.niva.model.ThaliEntry
 import com.niva.model.UserBodyProfile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -161,6 +161,7 @@ data class NivaUiState(
     val selectedDateLabel: String = "Today",
     val gapsExpanded: Boolean = false,
     val thali: List<ThaliEntry> = emptyList(),
+    val activeMealSlot: MealSlot = MealSlot.defaultForCurrentHour(),
     val profileKey: String = "male_sed",
     val rdaStandard: String = "icmr",
     val bodyProfile: UserBodyProfile = UserBodyProfile(),
@@ -552,8 +553,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         cookingMethod: CookingMethod = CookingMethod.CURRY_PRESSURE,
         measuredCookedGrams: Int? = null,
         addToLogNow: Boolean = true,
-        editingCode: String? = null,
-        prepMethod: PrepMethod = PrepMethod.NONE
+        editingCode: String? = null
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty() || ingredients.isEmpty()) return
@@ -562,8 +562,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
             ingredients = ingredients,
             servings = safeServings,
             method = cookingMethod,
-            measuredCookedGrams = measuredCookedGrams,
-            prepMethod = prepMethod
+            measuredCookedGrams = measuredCookedGrams
         )
         val perServingGrams = calc.perServingGrams
 
@@ -578,7 +577,6 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         val metaJson = JSONObject().apply {
             put("s", safeServings)
             put("m", cookingMethod.id)
-            put("p", prepMethod.id)
             put("cw", measuredCookedGrams ?: 0)
             val arr = JSONArray()
             ingredients.forEach { (f, g) -> arr.put(JSONObject().put("c", f.code).put("g", g)) }
@@ -590,7 +588,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         val item = FoodItem(
             code = itemCode,
             name = cleanName,
-            scientificName = (if (prepMethod != PrepMethod.NONE) "${prepMethod.label}, " else "") + "${cookingMethod.label}, ${calc.cookedWeightGrams}g cooked, $safeServings serv",
+            scientificName = "${cookingMethod.label}, ${calc.cookedWeightGrams}g cooked, $safeServings serv",
             localNames = ingSummary,
             groupName = "My Recipe",
             regions = 1,
@@ -1110,9 +1108,9 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun toggleThaliItemEaten(code: String) {
+    fun toggleThaliItemEaten(code: String, meal: String? = null) {
         _ui.update { s ->
-            val list = s.thali.map { if (it.code == code) it.copy(eaten = !it.eaten) else it }
+            val list = s.thali.map { if (it.code == code && (meal == null || it.meal == meal)) it.copy(eaten = !it.eaten) else it }
             repo.saveThaliForDate(s.selectedDateIso, list); scheduleAutoDriveSync()
             s.copy(thali = list)
         }
@@ -1122,33 +1120,41 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(gapsExpanded = !it.gapsExpanded) }
     }
 
-    // --- Thali CRUD + Reorder + Swipe Undo ---
-    fun addToThali(code: String, grams: Int) {
+    // --- Thali CRUD + Meal Slots + Reorder + Swipe Undo ---
+    fun setActiveMealSlot(slot: MealSlot) {
+        _ui.update { it.copy(activeMealSlot = slot) }
+    }
+
+    fun openSearchForMeal(slot: MealSlot) {
+        _ui.update { it.copy(activeMealSlot = slot, searchExpanded = true) }
+    }
+
+    fun addToThali(code: String, grams: Int, meal: MealSlot = _ui.value.activeMealSlot) {
         val food = _ui.value.foodsByCode[code] ?: return
         val clamped = grams.coerceIn(1, 2000)
         _ui.update { s ->
             val list = s.thali.toMutableList()
-            val idx = list.indexOfFirst { it.code == code }
+            val idx = list.indexOfFirst { it.code == code && it.meal == meal.id }
             val msg: String
             val qtyLabel = IfctMath.formatQuantity(food, clamped)
             if (idx >= 0) {
                 list[idx] = list[idx].copy(grams = clamped)
-                msg = "Updated ${food.name}, $qtyLabel"
+                msg = "Updated ${food.name} (${meal.label}), $qtyLabel"
             } else {
-                list.add(ThaliEntry(code, clamped))
-                msg = "Added ${food.name}, $qtyLabel"
+                list.add(ThaliEntry(code, clamped, eaten = false, meal = meal.id))
+                msg = "Added ${food.name} to ${meal.label}, $qtyLabel"
             }
             repo.saveThaliForDate(_ui.value.selectedDateIso, list); scheduleAutoDriveSync()
             recomputeThaliMetrics(s.copy(thali = list, snackMessage = msg, snackHasUndo = false))
         }
     }
 
-    fun setThaliItemGrams(code: String, newGrams: Int) {
+    fun setThaliItemGrams(code: String, newGrams: Int, meal: String? = null) {
         val clamped = newGrams.coerceIn(1, 2000)
         _ui.update { s ->
-            val cur = s.thali.firstOrNull { it.code == code }
+            val cur = s.thali.firstOrNull { it.code == code && (meal == null || it.meal == meal) }
             if (cur?.grams == clamped) return@update s
-            val list = s.thali.map { if (it.code == code) it.copy(grams = clamped) else it }
+            val list = s.thali.map { if (it.code == code && (meal == null || it.meal == meal)) it.copy(grams = clamped) else it }
             repo.saveThaliForDate(_ui.value.selectedDateIso, list); scheduleAutoDriveSync()
             recomputeThaliMetrics(s.copy(thali = list))
         }
@@ -1171,14 +1177,14 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun removeFromThali(code: String) {
+    fun removeFromThali(code: String, meal: String? = null) {
         _ui.update { s ->
-            val idx = s.thali.indexOfFirst { it.code == code }
+            val idx = s.thali.indexOfFirst { it.code == code && (meal == null || it.meal == meal) }
             if (idx < 0) return@update s
             val removed = s.thali[idx]
             lastRemoved = Triple(idx, removed, s.selectedDateIso)
             val foodName = s.foodsByCode[code]?.name ?: "Food"
-            val list = s.thali.filterNot { it.code == code }
+            val list = s.thali.toMutableList().apply { removeAt(idx) }
             repo.saveThaliForDate(s.selectedDateIso, list); scheduleAutoDriveSync()
             recomputeThaliMetrics(s.copy(thali = list, snackMessage = "Removed $foodName", snackHasUndo = true))
         }
@@ -1189,7 +1195,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         lastRemoved = null
         _ui.update { s ->
             if (s.selectedDateIso != dateIso) return@update s.copy(snackMessage = null, snackHasUndo = false)
-            if (s.thali.any { it.code == entry.code }) return@update s.copy(snackMessage = null, snackHasUndo = false)
+            if (s.thali.any { it.code == entry.code && it.meal == entry.meal }) return@update s.copy(snackMessage = null, snackHasUndo = false)
             val list = s.thali.toMutableList()
             list.add(idx.coerceIn(0, list.size), entry)
             repo.saveThaliForDate(s.selectedDateIso, list); scheduleAutoDriveSync()
@@ -2089,7 +2095,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
             val arr = obj.getJSONArray("thali")
             val parsed = List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
-                ThaliEntry(o.getString("code"), o.optInt("grams", 100).coerceIn(1, 2000))
+                ThaliEntry(o.getString("code"), o.optInt("grams", 100).coerceIn(1, 2000), o.optBoolean("eaten", false), o.optString("meal", "lunch"))
             }.filter { _ui.value.foodsByCode.containsKey(it.code) }
             if (parsed.isEmpty()) return false
             val prof = obj.optString("profile", _ui.value.profileKey)

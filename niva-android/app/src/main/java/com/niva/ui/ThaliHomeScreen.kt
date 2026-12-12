@@ -91,6 +91,7 @@ import com.niva.model.FoodItem
 import com.niva.model.GapSuggestion
 import com.niva.model.IfctConstants
 import com.niva.model.IfctMath
+import com.niva.model.MealSlot
 import com.niva.model.ThaliEntry
 import com.niva.ui.theme.FoodMetaText
 import com.niva.ui.theme.NivaBowlArc
@@ -522,115 +523,234 @@ fun ThaliHomeScreen(
                 }
             }
         } else {
-            itemsIndexed(ui.thali, key = { _, entry -> "thali_${ui.selectedDateIso}_${entry.code}" }) { index, entry ->
-                val food = ui.foodsByCode[entry.code]
-                if (food != null) {
-                    val isDragging = draggingCode == entry.code
-                    var isDismissed by remember(entry.code) { mutableStateOf(false) }
-
-                    LaunchedEffect(isDismissed) {
-                        if (isDismissed) {
-                            delay(175)
-                            vm.removeFromThali(food.code)
-                        }
-                    }
-
-                    val dismissState = rememberSwipeToDismissBoxState(
-                        positionalThreshold = { totalDistance -> totalDistance * 0.35f },
-                        confirmValueChange = { value ->
-                            if (value == SwipeToDismissBoxValue.EndToStart && !isDismissed) {
-                                focusManager.clearFocus()
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                isDismissed = true
-                                true
-                            } else false
-                        }
-                    )
-
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = !isDismissed,
-                        exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(140)),
-                        modifier = Modifier
-                            .zIndex(if (isDragging) 5f else 0f)
-                            .onSizeChanged { if (it.height > 0 && !isDragging) rowHeightPx = it.height.toFloat() }
-                            .then(
-                                if (!isDragging) {
-                                    Modifier.animateItem(
-                                        fadeInSpec = tween(260, easing = FastOutSlowInEasing),
-                                        placementSpec = spring<IntOffset>(dampingRatio = 0.86f, stiffness = 420f),
-                                        fadeOutSpec = tween(160)
-                                    )
-                                } else Modifier
+            val entriesByMeal = ui.thali.groupBy { MealSlot.fromId(it.meal) }
+            for (slot in MealSlot.values()) {
+                val mealEntries = entriesByMeal[slot].orEmpty()
+                if (mealEntries.isEmpty()) {
+                    item(key = "meal_empty_${ui.selectedDateIso}_${slot.id}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    focusManager.clearFocus()
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    vm.openSearchForMeal(slot)
+                                }
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = slot.label.uppercase(Locale.US),
+                                fontFamily = NivaFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                letterSpacing = 0.9.sp,
+                                color = p.inkDim
                             )
-                    ) {
-                    SwipeToDismissBox(
-                        state = dismissState,
-                        enableDismissFromStartToEnd = false,
-                        enableDismissFromEndToStart = draggingCode == null,
-                        backgroundContent = {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(p.danger.copy(alpha = 0.16f))
-                                    .padding(horizontal = 24.dp),
-                                contentAlignment = Alignment.CenterEnd
+                            Text(
+                                text = "+ Add",
+                                fontFamily = NivaFonts.Manrope,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp,
+                                color = p.acc.copy(alpha = 0.85f)
+                            )
+                        }
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp), thickness = 0.6.dp, color = p.sep)
+                    }
+                } else {
+                    val mealKcal = mealEntries.sumOf { e ->
+                        val f = ui.foodsByCode[e.code] ?: return@sumOf 0.0
+                        IfctMath.effectiveEnergyKjPer100(f) * (e.grams / 100.0) / 4.184
+                    }.roundToInt()
+                    val mealProt = mealEntries.sumOf { e ->
+                        val f = ui.foodsByCode[e.code] ?: return@sumOf 0.0
+                        (f.values["protcnt"] ?: 0.0) * (e.grams / 100.0)
+                    }.roundToInt()
+                    val mealMicroNote = IfctMath.computeMealMicroNote(mealEntries, ui.foodsByCode)
+
+                    item(key = "meal_hdr_${ui.selectedDateIso}_${slot.id}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, end = 14.dp, top = 16.dp, bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = slot.label.uppercase(Locale.US),
+                                fontFamily = NivaFonts.Manrope,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                letterSpacing = 0.9.sp,
+                                color = p.inkDim
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Remove",
-                                    tint = p.danger,
-                                    modifier = Modifier.size(21.dp)
+                                Text(
+                                    text = "$mealKcal kcal   ${mealProt}g P",
+                                    style = TextStyle(
+                                        fontFamily = NivaFonts.Manrope,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                        fontFeatureSettings = "tnum",
+                                        color = p.inkSub
+                                    )
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            focusManager.clearFocus()
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.openSearchForMeal(slot)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add to ${slot.label}",
+                                        tint = p.acc,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
-                    ) {
-                        ThaliLedgerRow(
-                            entry = entry,
-                            food = food,
-                            showDivider = index < ui.thali.lastIndex,
-                            isDragging = isDragging,
-                            dragTranslationY = if (isDragging) dragOffsetY else 0f,
-                            onDragStart = {
-                                focusManager.clearFocus()
-                                val liveIdx = ui.thali.indexOfFirst { it.code == entry.code }
-                                if (liveIdx >= 0) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    draggingCode = entry.code
-                                    draggingIndex = liveIdx
-                                    dragOffsetY = 0f
-                                }
-                            },
-                            onDragDelta = { deltaY ->
-                                if (draggingCode == entry.code && draggingIndex >= 0 && ui.thali.isNotEmpty()) {
-                                    dragOffsetY += deltaY
-                                    val stepPx = rowHeightPx.coerceAtLeast(40f)
-                                    val target = (draggingIndex + (dragOffsetY / stepPx).roundToInt())
-                                        .coerceIn(0, ui.thali.lastIndex)
-                                    if (target != draggingIndex) {
-                                        vm.moveThaliItem(draggingIndex, target)
-                                        dragOffsetY -= (target - draggingIndex) * stepPx
-                                        draggingIndex = target
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    }
-                                }
-                            },
-                            onDragEnd = {
-                                draggingCode = null
-                                draggingIndex = -1
-                                dragOffsetY = 0f
-                            },
-                            onToggleEaten = {
-                                focusManager.clearFocus()
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                vm.toggleThaliItemEaten(food.code)
-                            },
-                            onOpenExplore = {
-                                focusManager.clearFocus()
-                                vm.openFoodInExplore(food.code, entry.grams)
-                            },
-                            onDirectGramsChange = { newG -> vm.setThaliItemGrams(food.code, newG) }
-                        )
                     }
+
+                    itemsIndexed(mealEntries, key = { _, entry -> "thali_${ui.selectedDateIso}_${entry.meal}_${entry.code}" }) { index, entry ->
+                        val food = ui.foodsByCode[entry.code]
+                        if (food != null) {
+                            val entryKey = "${entry.meal}_${entry.code}"
+                            val isDragging = draggingCode == entryKey
+                            var isDismissed by remember(entryKey) { mutableStateOf(false) }
+
+                            LaunchedEffect(isDismissed) {
+                                if (isDismissed) {
+                                    delay(175)
+                                    vm.removeFromThali(food.code, entry.meal)
+                                }
+                            }
+
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                positionalThreshold = { totalDistance -> totalDistance * 0.35f },
+                                confirmValueChange = { value ->
+                                    if (value == SwipeToDismissBoxValue.EndToStart && !isDismissed) {
+                                        focusManager.clearFocus()
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        isDismissed = true
+                                        true
+                                    } else false
+                                }
+                            )
+
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = !isDismissed,
+                                exit = shrinkVertically(tween(190, easing = FastOutSlowInEasing)) + fadeOut(tween(140)),
+                                modifier = Modifier
+                                    .zIndex(if (isDragging) 5f else 0f)
+                                    .onSizeChanged { if (it.height > 0 && !isDragging) rowHeightPx = it.height.toFloat() }
+                                    .then(
+                                        if (!isDragging) {
+                                            Modifier.animateItem(
+                                                fadeInSpec = tween(260, easing = FastOutSlowInEasing),
+                                                placementSpec = spring<IntOffset>(dampingRatio = 0.86f, stiffness = 420f),
+                                                fadeOutSpec = tween(160)
+                                            )
+                                        } else Modifier
+                                    )
+                            ) {
+                                SwipeToDismissBox(
+                                    state = dismissState,
+                                    enableDismissFromStartToEnd = false,
+                                    enableDismissFromEndToStart = draggingCode == null,
+                                    backgroundContent = {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(p.danger.copy(alpha = 0.16f))
+                                                .padding(horizontal = 24.dp),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.DeleteOutline,
+                                                contentDescription = "Remove",
+                                                tint = p.danger,
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    ThaliLedgerRow(
+                                        entry = entry,
+                                        food = food,
+                                        showDivider = index < mealEntries.lastIndex,
+                                        isDragging = isDragging,
+                                        dragTranslationY = if (isDragging) dragOffsetY else 0f,
+                                        onDragStart = {
+                                            focusManager.clearFocus()
+                                            val liveIdx = ui.thali.indexOfFirst { it.code == entry.code && it.meal == entry.meal }
+                                            if (liveIdx >= 0) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                draggingCode = entryKey
+                                                draggingIndex = liveIdx
+                                                dragOffsetY = 0f
+                                            }
+                                        },
+                                        onDragDelta = { deltaY ->
+                                            if (draggingCode == entryKey && draggingIndex >= 0 && ui.thali.isNotEmpty()) {
+                                                dragOffsetY += deltaY
+                                                val stepPx = rowHeightPx.coerceAtLeast(40f)
+                                                val target = (draggingIndex + (dragOffsetY / stepPx).roundToInt())
+                                                    .coerceIn(0, ui.thali.lastIndex)
+                                                if (target != draggingIndex) {
+                                                    vm.moveThaliItem(draggingIndex, target)
+                                                    dragOffsetY -= (target - draggingIndex) * stepPx
+                                                    draggingIndex = target
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                }
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            draggingCode = null
+                                            draggingIndex = -1
+                                            dragOffsetY = 0f
+                                        },
+                                        onToggleEaten = {
+                                            focusManager.clearFocus()
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.toggleThaliItemEaten(food.code, entry.meal)
+                                        },
+                                        onOpenExplore = {
+                                            focusManager.clearFocus()
+                                            vm.openFoodInExplore(food.code, entry.grams)
+                                        },
+                                        onDirectGramsChange = { newG -> vm.setThaliItemGrams(food.code, newG, entry.meal) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (mealMicroNote != null) {
+                        item(key = "meal_note_${ui.selectedDateIso}_${slot.id}") {
+                            Text(
+                                text = mealMicroNote,
+                                fontFamily = NivaFonts.Manrope,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 12.sp,
+                                lineHeight = 16.5.sp,
+                                color = p.warn,
+                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 10.dp)
+                            )
+                        }
+                    }
+
+                    item(key = "meal_div_${ui.selectedDateIso}_${slot.id}") {
+                        HorizontalDivider(modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp), thickness = 0.75.dp, color = p.sep)
                     }
                 }
             }

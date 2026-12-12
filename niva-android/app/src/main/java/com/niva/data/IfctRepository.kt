@@ -181,7 +181,7 @@ class IfctRepository(private val context: Context) {
                     val arr = obj.getJSONArray(dateKey)
                     return List(arr.length()) { i ->
                         val o = arr.getJSONObject(i)
-                        ThaliEntry(o.getString("code"), o.optInt("grams", 100), o.optBoolean("eaten", false))
+                        ThaliEntry(o.getString("code"), o.optInt("grams", 100), o.optBoolean("eaten", false), o.optString("meal", "lunch"))
                     }
                 }
                 return emptyList()
@@ -196,7 +196,7 @@ class IfctRepository(private val context: Context) {
             val arr = JSONArray(legacyRaw)
             List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
-                ThaliEntry(o.getString("code"), o.optInt("grams", 100), o.optBoolean("eaten", false))
+                ThaliEntry(o.getString("code"), o.optInt("grams", 100), o.optBoolean("eaten", false), o.optString("meal", "lunch"))
             }
         } catch (_: Exception) { emptyList() }
     }
@@ -229,7 +229,7 @@ class IfctRepository(private val context: Context) {
         } catch (_: Exception) { JSONObject() }
         val arr = JSONArray()
         entries.forEach {
-            arr.put(JSONObject().put("code", it.code).put("grams", it.grams).put("eaten", it.eaten))
+            arr.put(JSONObject().put("code", it.code).put("grams", it.grams).put("eaten", it.eaten).put("meal", it.meal))
         }
         obj.put(dateKey, arr)
         prefs.edit().putString("thali_by_date_v4", obj.toString()).apply()
