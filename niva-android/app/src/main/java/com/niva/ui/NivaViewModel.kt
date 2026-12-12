@@ -18,6 +18,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import com.niva.model.BioNudge
 import com.niva.model.CookingMethod
+import com.niva.model.PrepMethod
 import com.niva.model.RecipeRetentionEngine
 import com.niva.model.FoodItem
 import com.niva.model.GapSuggestion
@@ -340,7 +341,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         var met = 0
         var cappedSum = 0.0
         for (c in IfctConstants.CORE_MICROS) {
-            val rda = IfctMath.getRdaInfo(c, totals[c] ?: 0.0, db.nutrientsByCode[c], state.profileKey, true)
+            val rda = IfctMath.getRdaInfo(c, totals[c] ?: 0.0, db.nutrientsByCode[c], state.profileKey, true, trpVal = totals["trp"] ?: 0.0)
             val pctVal = rda?.pct ?: 0.0
             if (pctVal.roundToInt() >= 100) met++
             cappedSum += (pctVal / 100.0).coerceIn(0.0, 1.0)
@@ -363,7 +364,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
             calBudget = state.gapCalBudget,
             skippedCodes = state.skippedGapCodes
         )
-        val nudges = IfctMath.computeBioNudges(totals, db.nutrientsByCode, state.profileKey, state.useKcal)
+        val nudges = IfctMath.computeBioNudges(totals, db.nutrientsByCode, state.profileKey, state.useKcal, entries = state.thali, foodsByCode = state.foodsByCode)
 
         return state.copy(
             thaliTotals = totals,
@@ -465,7 +466,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
             val fib = dayTotals["fibtg"] ?: 0.0
             var met = 0
             for (c in IfctConstants.CORE_MICROS) {
-                val rda = IfctMath.getRdaInfo(c, dayTotals[c] ?: 0.0, db.nutrientsByCode[c], s.profileKey, true)
+                val rda = IfctMath.getRdaInfo(c, dayTotals[c] ?: 0.0, db.nutrientsByCode[c], s.profileKey, true, trpVal = dayTotals["trp"] ?: 0.0)
                 if ((rda?.pct ?: 0.0).roundToInt() >= 100) met++
                 sumNutrients[c] = (sumNutrients[c] ?: 0.0) + (dayTotals[c] ?: 0.0)
             }
@@ -551,7 +552,8 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         cookingMethod: CookingMethod = CookingMethod.CURRY_PRESSURE,
         measuredCookedGrams: Int? = null,
         addToLogNow: Boolean = true,
-        editingCode: String? = null
+        editingCode: String? = null,
+        prepMethod: PrepMethod = PrepMethod.NONE
     ) {
         val cleanName = name.trim()
         if (cleanName.isEmpty() || ingredients.isEmpty()) return
@@ -560,7 +562,8 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
             ingredients = ingredients,
             servings = safeServings,
             method = cookingMethod,
-            measuredCookedGrams = measuredCookedGrams
+            measuredCookedGrams = measuredCookedGrams,
+            prepMethod = prepMethod
         )
         val perServingGrams = calc.perServingGrams
 
@@ -575,6 +578,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         val metaJson = JSONObject().apply {
             put("s", safeServings)
             put("m", cookingMethod.id)
+            put("p", prepMethod.id)
             put("cw", measuredCookedGrams ?: 0)
             val arr = JSONArray()
             ingredients.forEach { (f, g) -> arr.put(JSONObject().put("c", f.code).put("g", g)) }
@@ -586,7 +590,7 @@ class NivaViewModel(app: Application) : AndroidViewModel(app) {
         val item = FoodItem(
             code = itemCode,
             name = cleanName,
-            scientificName = "${cookingMethod.label}, ${calc.cookedWeightGrams}g cooked, $safeServings serv",
+            scientificName = (if (prepMethod != PrepMethod.NONE) "${prepMethod.label}, " else "") + "${cookingMethod.label}, ${calc.cookedWeightGrams}g cooked, $safeServings serv",
             localNames = ingSummary,
             groupName = "My Recipe",
             regions = 1,

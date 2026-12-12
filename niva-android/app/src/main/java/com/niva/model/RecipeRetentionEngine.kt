@@ -18,6 +18,14 @@ enum class CookingMethod(val id: String, val label: String, val shortHint: Strin
     RAW("raw", "No Heat", "No heat or water loss — 100% of original vitamins, minerals, and raw weight are preserved.")
 }
 
+/** Traditional Indian grain/legume prep steps that activate phytase and reduce phytic acid (phytac). */
+enum class PrepMethod(val id: String, val label: String, val phytateRetention: Double, val shortHint: String) {
+    NONE("none", "Standard", 1.0, "No soaking, sprouting, or fermentation — raw phytate levels unchanged."),
+    SOAKED("soaked", "Soaked", 0.72, "Overnight soaking cuts ~28% of phytic acid in dals, beans, and grains."),
+    SPROUTED("sprouted", "Sprouted", 0.55, "Germination activates endogenous phytase — reduces phytic acid by ~45%."),
+    FERMENTED("fermented", "Fermented", 0.45, "Idli, dosa, or dhokla batter fermentation breaks down ~55% of phytic acid.")
+}
+
 private enum class RetentionGroup {
     GRAIN, LEGUME, GREENS, VEG_ROOT, DAIRY, EGG, MEAT_POULTRY, FISH, NUT_SEED, OIL_FAT
 }
@@ -58,6 +66,13 @@ object RecipeRetentionEngine {
         return true
     }
 
+    /** Returns true if any ingredient is a grain, legume, or nut/seed that benefits from soaking/sprouting/fermentation. */
+    fun hasPhytateRichIngredient(ingredients: List<Pair<FoodItem, Int>>): Boolean =
+        ingredients.any { (food, _) ->
+            val g = classifyGroup(food)
+            g == RetentionGroup.GRAIN || g == RetentionGroup.LEGUME || g == RetentionGroup.NUT_SEED
+        }
+
     private fun classifyGroup(food: FoodItem): RetentionGroup {
         val code = food.code
         val g = food.groupName.lowercase(Locale.US)
@@ -94,21 +109,21 @@ object RecipeRetentionEngine {
                 // USDA 0501 / 0506 (15-20 min): liquid retained keeps ~100% minerals, thermal vitamin losses apply
                 CookingMethod.CURRY_PRESSURE -> when (nutrientCode) {
                     "vitc" -> 0.65; "thia" -> 0.65; "ribf" -> 0.75; "nia" -> 0.70; "vitb6c" -> 0.70
-                    "folsum" -> 0.60; "vita", "cartb" -> 0.85; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.75; "choln" -> 0.95; "vita", "cartb" -> 0.85; else -> 1.0
                 }
                 // USDA 0501 Boiled & Drained (water leaching of K, Cu, Mg, Fe, Ca, Zn + vitamins)
                 CookingMethod.BOIL_DRAINED -> when (nutrientCode) {
                     "ca" -> 0.85; "fe" -> 0.85; "mg" -> 0.80; "p" -> 0.90; "k" -> 0.75; "na" -> 0.90; "zn" -> 0.85; "cu" -> 0.70
                     "vitc" -> 0.65; "thia" -> 0.65; "ribf" -> 0.75; "nia" -> 0.70; "vitb6c" -> 0.70
-                    "folsum" -> 0.60; "vita", "cartb" -> 0.85; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.75; "choln" -> 0.95; "vita", "cartb" -> 0.85; else -> 1.0
                 }
                 CookingMethod.SAUTE_SABZI -> when (nutrientCode) {
                     "vitc" -> 0.65; "thia" -> 0.65; "ribf" -> 0.75; "nia" -> 0.70; "vitb6c" -> 0.70
-                    "folsum" -> 0.60; "vita", "cartb" -> 0.85; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.75; "choln" -> 0.95; "vita", "cartb" -> 0.85; else -> 1.0
                 }
                 CookingMethod.ROAST_BAKE -> when (nutrientCode) {
                     "vitc" -> 0.65; "thia" -> 0.65; "ribf" -> 0.75; "nia" -> 0.70; "vitb6c" -> 0.70
-                    "folsum" -> 0.60; "vita", "cartb" -> 0.85; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.75; "choln" -> 0.95; "vita", "cartb" -> 0.85; else -> 1.0
                 }
                 CookingMethod.RAW -> 1.0
             }
@@ -117,18 +132,18 @@ object RecipeRetentionEngine {
                 // USDA 0302 / 0384 Boiled/Steamed Not Drained
                 CookingMethod.CURRY_PRESSURE -> when (nutrientCode) {
                     "vitc" -> 0.80; "thia" -> 0.80; "ribf" -> 0.90; "nia" -> 0.90; "vitb6c" -> 0.90
-                    "folsum" -> 0.70; "vita", "cartb" -> 0.90; else -> 1.0
+                    "folsum" -> 0.70; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.90; else -> 1.0
                 }
                 // USDA 0381 Boiled & Drained (significant K, Na, Fe, B-vitamin leaching)
                 CookingMethod.BOIL_DRAINED -> when (nutrientCode) {
                     "ca" -> 0.95; "fe" -> 0.75; "mg" -> 0.85; "p" -> 0.85; "k" -> 0.30; "na" -> 0.50; "cu" -> 0.90
                     "vitc" -> 0.70; "thia" -> 0.65; "ribf" -> 0.75; "nia" -> 0.65; "vitb6c" -> 0.80
-                    "folsum" -> 0.70; "vita", "cartb" -> 0.95; else -> 1.0
+                    "folsum" -> 0.70; "pantac" -> 0.70; "choln" -> 0.90; "phytac" -> 0.85; "vita", "cartb" -> 0.95; else -> 1.0
                 }
                 // USDA 0433 Sautéed + Simmered / Roti
                 CookingMethod.SAUTE_SABZI, CookingMethod.ROAST_BAKE -> when (nutrientCode) {
                     "vitc" -> 0.70; "thia" -> 0.75; "ribf" -> 0.85; "nia" -> 0.95; "vitb6c" -> 0.90
-                    "folsum" -> 0.60; "vita", "cartb" -> 0.90; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.90; else -> 1.0
                 }
                 CookingMethod.RAW -> 1.0
             }
@@ -137,23 +152,23 @@ object RecipeRetentionEngine {
                 // USDA 3006 Veg Greens Boiled, Water Used
                 CookingMethod.CURRY_PRESSURE -> when (nutrientCode) {
                     "vitc" -> 0.70; "thia" -> 0.90; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.75; "vita", "cartb" -> 0.95; else -> 1.0
+                    "folsum" -> 0.75; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.95; else -> 1.0
                 }
                 // USDA 3005 Veg Greens Boiled, Water Drained
                 CookingMethod.BOIL_DRAINED -> when (nutrientCode) {
                     "ca" -> 0.95; "fe" -> 0.95; "mg" -> 0.95; "p" -> 0.85; "k" -> 0.85; "na" -> 0.95; "zn" -> 0.95; "cu" -> 0.95
                     "vitc" -> 0.55; "thia" -> 0.80; "ribf" -> 0.90; "nia" -> 0.85; "vitb6c" -> 0.85
-                    "folsum" -> 0.60; "vita", "cartb" -> 0.95; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.70; "choln" -> 0.90; "vita", "cartb" -> 0.95; else -> 1.0
                 }
                 // USDA 3015 Veg Greens Stir Fry
                 CookingMethod.SAUTE_SABZI -> when (nutrientCode) {
                     "vitc" -> 0.85; "thia" -> 0.90; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.85; "vita", "cartb" -> 0.90; else -> 1.0
+                    "folsum" -> 0.85; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.90; else -> 1.0
                 }
                 // USDA 3001 Veg Greens Baked
                 CookingMethod.ROAST_BAKE -> when (nutrientCode) {
                     "vitc" -> 0.70; "thia" -> 0.90; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.75; "vita", "cartb" -> 0.95; else -> 1.0
+                    "folsum" -> 0.75; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.95; else -> 1.0
                 }
                 CookingMethod.RAW -> 1.0
             }
@@ -162,55 +177,55 @@ object RecipeRetentionEngine {
                 // USDA 3456 Veg Roots Boiled Water Used
                 CookingMethod.CURRY_PRESSURE -> when (nutrientCode) {
                     "vitc" -> 0.75; "thia" -> 0.90; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.80; "vita", "cartb" -> 0.90; else -> 1.0
+                    "folsum" -> 0.80; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.90; else -> 1.0
                 }
                 // USDA 3308 Boiled Drained
                 CookingMethod.BOIL_DRAINED -> when (nutrientCode) {
                     "ca" -> 0.95; "fe" -> 0.95; "mg" -> 0.95; "p" -> 0.95; "k" -> 0.90; "na" -> 0.95; "zn" -> 0.95; "cu" -> 0.95
                     "vitc" -> 0.75; "thia" -> 0.80; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.75; "vita", "cartb" -> 0.90; else -> 1.0
+                    "folsum" -> 0.75; "pantac" -> 0.75; "choln" -> 0.90; "vita", "cartb" -> 0.90; else -> 1.0
                 }
                 // USDA 3465 / 3785 Stir Fry
                 CookingMethod.SAUTE_SABZI -> when (nutrientCode) {
                     "vitc" -> 0.80; "thia" -> 0.90; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.80; "vita", "cartb" -> 0.90; else -> 1.0
+                    "folsum" -> 0.80; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.90; else -> 1.0
                 }
                 // USDA 3451 / 3771 Baked
                 CookingMethod.ROAST_BAKE -> when (nutrientCode) {
                     "vitc" -> 0.75; "thia" -> 0.90; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.80; "vita", "cartb" -> 0.95; else -> 1.0
+                    "folsum" -> 0.80; "pantac" -> 0.85; "choln" -> 0.95; "vita", "cartb" -> 0.95; else -> 1.0
                 }
                 CookingMethod.RAW -> 1.0
             }
 
             RetentionGroup.DAIRY -> when (nutrientCode) {
                 // USDA 2151 Milk Heated ~10 min
-                "vitc" -> 0.85; "thia" -> 0.90; "vitb6c" -> 0.90; "folsum" -> 0.85; else -> 1.0
+                "vitc" -> 0.85; "thia" -> 0.90; "vitb6c" -> 0.90; "folsum" -> 0.85; "pantac" -> 0.95; "vitb12" -> 0.90; "choln" -> 0.95; else -> 1.0
             }
 
             RetentionGroup.EGG -> when (nutrientCode) {
                 // USDA 0103 / 0105 Eggs Fried/Scrambled/Hard Cooked
                 "vitc" -> 0.80; "thia" -> 0.85; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                "folsum" -> 0.75; else -> 1.0
+                "folsum" -> 0.75; "pantac" -> 0.90; "vitb12" -> 0.85; "choln" -> 0.95; else -> 1.0
             }
 
             RetentionGroup.MEAT_POULTRY -> when (method) {
                 // USDA 0856 Chicken Simmered w/ Drippings
                 CookingMethod.CURRY_PRESSURE -> when (nutrientCode) {
                     "vitc" -> 0.85; "thia" -> 0.75; "nia" -> 0.95; "vitb6c" -> 0.65
-                    "folsum" -> 0.70; "vita", "retol" -> 0.80; else -> 1.0
+                    "folsum" -> 0.70; "pantac" -> 0.80; "vitb12" -> 0.85; "choln" -> 0.90; "vita", "retol" -> 0.80; else -> 1.0
                 }
                 // USDA 0855 Chicken Simmered wo/ Drippings
                 CookingMethod.BOIL_DRAINED -> when (nutrientCode) {
                     "ca" -> 0.80; "fe" -> 0.90; "mg" -> 0.65; "p" -> 0.70; "k" -> 0.60; "na" -> 0.70; "cu" -> 0.90
                     "vitc" -> 0.80; "thia" -> 0.55; "ribf" -> 0.95; "nia" -> 0.60; "vitb6c" -> 0.50
-                    "folsum" -> 0.60; "vita", "retol" -> 0.75; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.70; "vitb12" -> 0.75; "choln" -> 0.85; "vita", "retol" -> 0.75; else -> 1.0
                 }
                 // USDA 0803 / 0805 Chicken Fried / Roasted
                 CookingMethod.SAUTE_SABZI, CookingMethod.ROAST_BAKE -> when (nutrientCode) {
                     "ca" -> 0.95; "fe" -> 0.90; "mg" -> 0.75; "p" -> 0.80; "k" -> 0.80; "na" -> 0.80; "cu" -> 0.95
                     "vitc" -> 0.80; "thia" -> 0.70; "ribf" -> 0.90; "nia" -> 0.80; "vitb6c" -> 0.80
-                    "folsum" -> 0.60; "vita", "retol" -> 0.75; else -> 1.0
+                    "folsum" -> 0.60; "pantac" -> 0.70; "vitb12" -> 0.75; "choln" -> 0.85; "vita", "retol" -> 0.75; else -> 1.0
                 }
                 CookingMethod.RAW -> 1.0
             }
@@ -219,17 +234,17 @@ object RecipeRetentionEngine {
                 // USDA 2552 Finfish Simmered w/ Drippings
                 CookingMethod.CURRY_PRESSURE -> when (nutrientCode) {
                     "vitc" -> 0.80; "thia" -> 0.90; "nia" -> 0.95; "vitb6c" -> 0.90
-                    "folsum" -> 0.90; "vita", "retol" -> 0.95; else -> 1.0
+                    "folsum" -> 0.90; "pantac" -> 0.85; "vitb12" -> 0.85; "choln" -> 0.90; "vita", "retol" -> 0.95; else -> 1.0
                 }
                 // USDA 2551 Finfish Simmered wo/ Drippings
                 CookingMethod.BOIL_DRAINED -> when (nutrientCode) {
                     "mg" -> 0.90; "p" -> 0.90; "k" -> 0.85; "na" -> 0.90
                     "vitc" -> 0.75; "thia" -> 0.80; "ribf" -> 0.90; "nia" -> 0.85; "vitb6c" -> 0.80
-                    "folsum" -> 0.80; "vita", "retol" -> 0.85; else -> 1.0
+                    "folsum" -> 0.80; "pantac" -> 0.75; "vitb12" -> 0.75; "choln" -> 0.85; "vita", "retol" -> 0.85; else -> 1.0
                 }
                 // USDA 2459 / 2452 Fish Fried / Baked
                 CookingMethod.SAUTE_SABZI, CookingMethod.ROAST_BAKE -> when (nutrientCode) {
-                    "vitc" -> 0.80; "thia" -> 0.85; "vitb6c" -> 0.90; "folsum" -> 0.90; "vita", "retol" -> 0.85; else -> 1.0
+                    "vitc" -> 0.80; "thia" -> 0.85; "vitb6c" -> 0.90; "folsum" -> 0.90; "pantac" -> 0.85; "vitb12" -> 0.85; "choln" -> 0.90; "vita", "retol" -> 0.85; else -> 1.0
                 }
                 CookingMethod.RAW -> 1.0
             }
@@ -238,10 +253,10 @@ object RecipeRetentionEngine {
                 // USDA 2203 Nuts Roasted
                 CookingMethod.ROAST_BAKE, CookingMethod.SAUTE_SABZI -> when (nutrientCode) {
                     "p" -> 0.80; "na" -> 0.95; "vitc" -> 0.80; "thia" -> 0.85; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95
-                    "folsum" -> 0.80; "vita", "cartb" -> 0.80; else -> 1.0
+                    "folsum" -> 0.80; "pantac" -> 0.90; "choln" -> 0.95; "vita", "cartb" -> 0.80; else -> 1.0
                 }
                 else -> when (nutrientCode) {
-                    "vitc" -> 0.80; "thia" -> 0.85; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95; "folsum" -> 0.80; else -> 1.0
+                    "vitc" -> 0.80; "thia" -> 0.85; "ribf" -> 0.95; "nia" -> 0.95; "vitb6c" -> 0.95; "folsum" -> 0.80; "pantac" -> 0.90; "choln" -> 0.95; else -> 1.0
                 }
             }
         }
@@ -300,7 +315,8 @@ object RecipeRetentionEngine {
         ingredients: List<Pair<FoodItem, Int>>,
         servings: Int,
         method: CookingMethod,
-        measuredCookedGrams: Int?
+        measuredCookedGrams: Int?,
+        prepMethod: PrepMethod = PrepMethod.NONE
     ): MixedMethodRecipeResult {
         val safeServings = servings.coerceIn(1, 20)
         val rawTotalGrams = ingredients.sumOf { it.second }.coerceAtLeast(1)
@@ -316,8 +332,12 @@ object RecipeRetentionEngine {
             if (isRaw) rawCount++
             val group = classifyGroup(food)
 
+            val isPhytateSource = group == RetentionGroup.GRAIN || group == RetentionGroup.LEGUME || group == RetentionGroup.NUT_SEED
             for ((k, v) in food.values) {
-                val rf = if (isRaw) retentionFactor(group, method, k) else 1.0
+                var rf = if (isRaw) retentionFactor(group, method, k) else 1.0
+                if (k == "phytac" && isPhytateSource && prepMethod != PrepMethod.NONE) {
+                    rf *= prepMethod.phytateRetention
+                }
                 totalValues[k] = (totalValues[k] ?: 0.0) + (v * mult * rf)
             }
             // Fallback energy for oils where raw enerc is missing

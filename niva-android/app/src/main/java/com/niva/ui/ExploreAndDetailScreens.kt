@@ -615,7 +615,7 @@ fun ExploreScreen(
             }
             val v = IfctMath.scaledValue(food, meta.code, ui.grams)
             if (v <= 0.0) return@mapNotNull null
-            val rda = IfctMath.getRdaInfo(meta.code, v, meta, ui.profileKey, ui.useKcal)
+            val rda = IfctMath.getRdaInfo(meta.code, v, meta, ui.profileKey, ui.useKcal, trpVal = IfctMath.scaledValue(food, "trp", ui.grams))
             val pct = rda?.pct ?: return@mapNotNull null
             if (pct < 8.0) return@mapNotNull null
             Triple(meta, v, rda)
@@ -1027,22 +1027,27 @@ fun ExploreScreen(
                     }
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
         if (ui.exploreSubTab == ExploreSubTab.OVERVIEW) {
             item(key = "exp_standouts") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "STANDOUT VITAMINS & MINERALS",
-                        fontFamily = NivaFonts.Manrope,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.5.sp,
-                        letterSpacing = 1.1.sp,
-                        color = p.inkDim,
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "STANDOUT VITAMINS & MINERALS",
+                            fontFamily = NivaFonts.Manrope,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
+                            letterSpacing = 1.1.sp,
+                            color = p.ink
+                        )
+                    }
 
                     if (standouts.isEmpty()) {
                         Text(
@@ -1118,7 +1123,7 @@ fun ModernSlidingTabSwitcher(
         val halfW: Dp = maxWidth / 2
         val indicatorOffset: Dp by animateDpAsState(
             targetValue = if (selectedIndex == 0) 0.dp else halfW,
-            animationSpec = spring<Dp>(dampingRatio = 0.78f, stiffness = 400f),
+            animationSpec = tween(durationMillis = 220, easing = NivaEasing),
             label = "tabSlide"
         )
 
@@ -1340,7 +1345,7 @@ fun LazyListScope.edgeToEdgeNutrientAccordions(
                         .fillMaxWidth()
                         .background(Color.Transparent)
                         .clickable { onToggleChapter(ch.id) }
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

@@ -25,6 +25,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -1018,8 +1019,13 @@ fun MoreHubScreen(
                         }
                     }
 
-                    val sheetMsg = ui.snackMessage
-                    if (!sheetMsg.isNullOrBlank()) {
+                    var lastSheetMsg by remember { mutableStateOf("") }
+                    if (!ui.snackMessage.isNullOrBlank()) lastSheetMsg = ui.snackMessage
+                    AnimatedVisibility(
+                        visible = !ui.snackMessage.isNullOrBlank(),
+                        enter = fadeIn(tween(180)) + expandVertically(tween(220, easing = NivaEasing)),
+                        exit = fadeOut(tween(150)) + shrinkVertically(tween(200, easing = NivaEasing))
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1031,7 +1037,7 @@ fun MoreHubScreen(
                         ) {
                             Icon(Icons.Rounded.CheckCircleOutline, null, tint = p.acc, modifier = Modifier.size(15.dp))
                             Text(
-                                text = sheetMsg,
+                                text = lastSheetMsg,
                                 fontFamily = NivaFonts.Manrope,
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 12.5.sp,

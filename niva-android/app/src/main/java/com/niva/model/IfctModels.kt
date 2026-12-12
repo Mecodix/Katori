@@ -6,6 +6,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Immutable
 data class NutrientMeta(
@@ -1053,12 +1054,35 @@ object IfctMath {
         )
     }
 
+    /** Effective Niacin Equivalents (NE): preformed niacin + tryptophan / 60 (FAO/WHO & ICMR-NIN). */
+    fun effectiveNiacinGrams(niaG: Double, trpG: Double): Double =
+        niaG + (trpG.coerceAtLeast(0.0) / 60.0)
+
+    /**
+     * Miller et al. (2007) / Hambidge et al. (2010) Trivariate Physiological Model of Zinc Absorption.
+     * Inputs in grams; returns Total Absorbed Zinc (TAZ) in mg/day.
+     * Constants (adult human intestine): AMAX = 0.091, KR = 0.033, KP = 0.680 (mmol/day).
+     */
+    fun computeAbsorbedZincMg(znG: Double, phytG: Double): Double {
+        if (znG <= 0.0) return 0.0
+        val tdz = (znG * 1000.0) / MW_ZINC
+        val tdp = (phytG.coerceAtLeast(0.0) * 1000.0) / MW_PHYTATE
+        val amax = 0.091
+        val kr = 0.033
+        val kp = 0.680
+        val term = amax + tdz + kr * (1.0 + tdp / kp)
+        val disc = (term * term - 4.0 * amax * tdz).coerceAtLeast(0.0)
+        val tazMmol = 0.5 * (term - sqrt(disc))
+        return (tazMmol * MW_ZINC).coerceAtLeast(0.0)
+    }
+
     fun getRdaInfo(
         code: String,
         rawVal: Double,
         meta: NutrientMeta?,
         profileKey: String,
-        useKcal: Boolean
+        useKcal: Boolean,
+        trpVal: Double = 0.0
     ): RdaInfo? {
         val t = effectiveTargets(profileKey)
         val prof = IfctConstants.ICMR_BY_KEY[t.baseProfileKey] ?: IfctConstants.ICMR_PROFILES.first()
@@ -1086,8 +1110,10 @@ object IfctMath {
         var pct: Double? = null
         var pctStr = ""
         var targetStr = ""
+        // Use Niacin Equivalents (preformed niacin + Trp/60) for RDA %, keeping raw preformed niacin for UL safety
+        val effectiveVal = if (code == "nia" && trpVal > 0.0) effectiveNiacinGrams(rawVal, trpVal) else rawVal
         if (target != null && target > 0.0) {
-            pct = (rawVal / target) * 100.0
+            pct = (effectiveVal / target) * 100.0
             pctStr = when {
                 pct >= 1.0 -> "${pct.roundToInt()}%"
                 pct > 0.0 -> String.format(Locale.US, "%.1f%%", pct)
@@ -1222,12 +1248,29 @@ object IfctMath {
             RatioCardData("Zinc : Copper", zVal, zNote)
         )
 
-        // Live EFSA / WHO Phytate : Zinc Molar Ratio when phytate & zinc are present
+        // Direct Long-Chain Omega-3 (EPA + DHA) vs Plant ALA (ICMR-NIN 2024)
+        val epaDhaMg = (getVal("f20d5n3") + getVal("f22d6n3")) * 1000.0
+        if (epaDhaMg > 0.0 || o3 > 0.0) {
+            val edVal = if (epaDhaMg >= 1.0) "${epaDhaMg.roundToInt()} mg" else "0 mg"
+            val edNote = when {
+                epaDhaMg >= 250.0 -> "Direct ω-3 met"
+                epaDhaMg >= 1.0 -> "Target ≥250 mg"
+                else -> "Plant ALA only"
+            }
+            ratios.add(RatioCardData("Direct EPA + DHA", edVal, edNote))
+        }
+
+        // Live Miller Trivariate Absorbed Zinc + EFSA/WHO Phytate:Zinc Molar Ratio
         val phyt = getVal("phytac")
         if (phyt > 0.0 && zn > 0.0) {
             val phyZnMolar = (phyt / MW_PHYTATE) / (zn / MW_ZINC)
             val pzVal = if (phyZnMolar >= 10.0) "${phyZnMolar.roundToInt()} : 1" else "${String.format(Locale.US, "%.1f", phyZnMolar)} : 1"
-            val pzNote = when {
+            val tazMg = computeAbsorbedZincMg(zn, phyt)
+            val znMg = zn * 1000.0
+            val absPct = if (znMg > 0.0) ((tazMg / znMg) * 100.0).roundToInt().coerceIn(1, 99) else 0
+            val pzNote = if (znMg >= 0.5) {
+                "~${String.format(Locale.US, "%.1f", tazMg)} mg absorbed ($absPct%)"
+            } else when {
                 phyZnMolar < IfctConstants.activeRules.phyZnModerate -> "High Zn absorption"
                 phyZnMolar <= IfctConstants.activeRules.phyZnLow -> "Moderate (30%)"
                 else -> "Low Zn bioavailability"
@@ -1246,11 +1289,30 @@ object IfctMath {
      * - ICMR-NIN 2024 Saturated Fat Quality Guardrail (<7% kcal)
      * - Oxalate Calcium Binding, Fat-Soluble Vitamin Absorption, and Vitamin D–Calcium Synergy
      */
+    private fun isCerealOrMilletFood(food: FoodItem): Boolean {
+        if (food.code.startsWith("A")) return true
+        val g = food.groupName.lowercase(Locale.US)
+        if ("cereal" in g || "millet" in g || "grain" in g) return true
+        val n = food.name.lowercase(Locale.US)
+        return listOf("rice", "roti", "chapati", "paratha", "wheat", "atta", "poha", "upma", "oats", "dalia", "ragi", "bajra", "jowar", "bread", "naan", "kulcha", "idli", "dosa", "vermicelli", "pasta", "noodle").any { it in n }
+    }
+
+    private fun isIntrinsicSugarWholeFood(food: FoodItem): Boolean {
+        val n = food.name.lowercase(Locale.US)
+        val sweetened = listOf("sweet", "sugar", "jaggery", "honey", "syrup", "candy", "jam", "jelly", "ice cream", "kheer", "payasam", "halwa", "barfi", "ladoo", "gulab", "condensed", "flavored", "flavoured", "chocolate", "milkshake", "canned", "juice").any { it in n }
+        if (sweetened) return false
+        if (food.code.startsWith("E") || food.code.startsWith("L")) return true
+        val g = food.groupName.lowercase(Locale.US)
+        return "fruit" in g || "milk" in g || "dairy" in g || "vegetable" in g
+    }
+
     fun computeBioNudges(
         totals: Map<String, Double>,
         nutrientsByCode: Map<String, NutrientMeta>,
         profileKey: String,
-        useKcal: Boolean
+        useKcal: Boolean,
+        entries: List<ThaliEntry> = emptyList(),
+        foodsByCode: Map<String, FoodItem> = emptyMap()
     ): List<BioNudge> {
         val out = mutableListOf<BioNudge>()
         val uls = mutableListOf<String>()
@@ -1265,7 +1327,7 @@ object IfctMath {
             if (c == "vita") continue
             val meta = nutrientsByCode[c] ?: continue
             val v = totals[c] ?: 0.0
-            val rda = getRdaInfo(c, v, meta, profileKey, useKcal)
+            val rda = getRdaInfo(c, v, meta, profileKey, useKcal, trpVal = totals["trp"] ?: 0.0)
             if (rda?.overUl == true) {
                 val fmt = formatNutrient(c, v, meta, useKcal)
                 uls.add("${commonNutrientName(c, meta.name)} (${fmt.value} ${fmt.unit})")
@@ -1296,15 +1358,18 @@ object IfctMath {
             }
         }
 
-        // 3. EFSA / WHO / IZiNCG Phytate:Zinc Molar Ratio (>15:1 = Low bioavailability)
+        // 3. Miller Trivariate Absorbed Zinc + EFSA / WHO Phytate:Zinc Molar Ratio
         val znG = totals["zn"] ?: 0.0
         if (phytG > 0.0 && znG > 0.002) {
             val phyZnMolar = (phytG / MW_PHYTATE) / (znG / MW_ZINC)
-            if (phyZnMolar > IfctConstants.activeRules.phyZnLow) {
+            val tazMg = computeAbsorbedZincMg(znG, phytG)
+            val znTargetAbsMg = if (effectiveTargets(profileKey).baseProfileKey.startsWith("fem")) 2.9 else 3.8
+            if (phyZnMolar > IfctConstants.activeRules.phyZnLow || (znG >= 0.005 && tazMg < znTargetAbsMg * 0.72)) {
+                val tazStr = String.format(Locale.US, "%.1f", tazMg)
                 out.add(
                     BioNudge(
-                        "Zinc Absorption (Phy:Zn ${phyZnMolar.roundToInt()}:1)",
-                        "Above the 15:1 WHO/EFSA threshold—soaking/fermenting dals & grains or adding curd/eggs improves zinc uptake."
+                        "Zinc Absorption (~${tazStr} mg absorbed)",
+                        "Phytate:Zinc is ${phyZnMolar.roundToInt()}:1—soaking, sprouting, or fermenting dals & grains or adding curd/eggs lifts uptake toward ~${String.format(Locale.US, "%.1f", znTargetAbsMg)} mg."
                     )
                 )
             }
@@ -1343,6 +1408,103 @@ object IfctMath {
         val caPct = getRdaInfo("ca", totals["ca"] ?: 0.0, nutrientsByCode["ca"], profileKey, useKcal)?.pct ?: 0.0
         if (caPct >= 50.0 && vitdPct < 25.0) {
             out.add(BioNudge("Vitamin D & Calcium Synergy", "Calcium is strong (${caPct.roundToInt()}%), but Vitamin D is low (${vitdPct.roundToInt()}%)—sunlight or Vitamin D3 improves absorption."))
+        }
+
+        // 8. Polyphenol & High-Calcium Non-Heme Iron Timing (Hallberg & Hulthén)
+        val polyphMg = (totals["polyph"] ?: 0.0) * 1000.0
+        val caMg = (totals["ca"] ?: 0.0) * 1000.0
+        if (feG >= 0.005 && polyphMg >= 150.0) {
+            out.add(
+                BioNudge(
+                    "Polyphenol Iron Timing",
+                    "High polyphenols (${polyphMg.roundToInt()} mg) bind non-heme iron when eaten together—keep tea or coffee 45–60 min away from iron-rich meals."
+                )
+            )
+        } else if (feG >= 0.006 && caMg >= 700.0 && phytG > 0.0) {
+            out.add(
+                BioNudge(
+                    "Calcium & Iron Separation",
+                    "High calcium (${caMg.roundToInt()} mg) competes with iron in the same meal—space milk, paneer, or calcium tablets away from iron-rich dals or greens."
+                )
+            )
+        }
+
+        // 9. Direct EPA + DHA vs Plant ALA (ICMR-NIN 2024 vegetarian n-3 gap)
+        val epaDhaMg = ((totals["f20d5n3"] ?: 0.0) + (totals["f22d6n3"] ?: 0.0)) * 1000.0
+        val alaG = (totals["f18d3n3"] ?: 0.0).takeIf { it > 0.0 } ?: (totals["facn3"] ?: 0.0)
+        if (totalKcal >= 900.0 && epaDhaMg < 50.0 && alaG >= 0.0005) {
+            out.add(
+                BioNudge(
+                    "Direct Omega-3 (EPA+DHA)",
+                    "Today's omega-3 is plant ALA only (low conversion to EPA/DHA)—fatty fish or a microalgae omega-3 source covers direct EPA+DHA."
+                )
+            )
+        }
+
+        // 10. Item-Level ICMR-NIN 2024 Guardrails (Cereal Energy ≤45%, Free Sugar ≤25g, Cereal-Heavy Protein, Leucine Threshold)
+        if (entries.isNotEmpty() && foodsByCode.isNotEmpty()) {
+            var cerealKcal = 0.0
+            var cerealProtG = 0.0
+            var nonIntrinsicSugarG = 0.0
+            var maxSingleItemLeuG = 0.0
+
+            for (e in entries) {
+                val food = foodsByCode[e.code] ?: continue
+                val mult = e.grams / 100.0
+                val itemKcal = effectiveEnergyKjPer100(food) * mult / 4.184
+                val itemProt = (food.values["protcnt"] ?: 0.0) * mult
+                val itemLeu = (food.values["leu"] ?: 0.0) * mult
+                if (itemLeu > maxSingleItemLeuG) maxSingleItemLeuG = itemLeu
+                if (isCerealOrMilletFood(food)) {
+                    cerealKcal += itemKcal
+                    cerealProtG += itemProt
+                }
+                if (!isIntrinsicSugarWholeFood(food)) {
+                    nonIntrinsicSugarG += (food.values["fsugar"] ?: 0.0) * mult
+                }
+            }
+
+            if (totalKcal >= 700.0 && cerealKcal > 0.0) {
+                val cerealPct = ((cerealKcal / totalKcal) * 100.0).roundToInt()
+                if (cerealPct > 50) {
+                    out.add(
+                        BioNudge(
+                            "Cereal Share ($cerealPct% kcal)",
+                            "ICMR-NIN 2024 advises ≤45% of calories from cereals—shift some rice or roti calories toward dal, curd, paneer, eggs, or sabzi."
+                        )
+                    )
+                }
+            }
+
+            if (nonIntrinsicSugarG > 25.0) {
+                out.add(
+                    BioNudge(
+                        "Free Sugars (${nonIntrinsicSugarG.roundToInt()}g)",
+                        "Above ICMR-NIN 2024's 25g daily cap for added/free sugars (excluding plain whole fruits and unsweetened milk)."
+                    )
+                )
+            }
+
+            val totalProtG = totals["protcnt"] ?: 0.0
+            val body = IfctConstants.activeBodyProfile
+            if ((!body.usePersonal || body.proteinTier == "baseline") && totalProtG >= 20.0 && (cerealProtG / totalProtG) > 0.60) {
+                out.add(
+                    BioNudge(
+                        "Cereal-Heavy Protein",
+                        "Over 60% of today's protein is from cereals—ICMR-NIN recommends ~1.0 g/kg (vs 0.83 g/kg) or adding pulses, dairy, tofu, or eggs."
+                    )
+                )
+            }
+
+            val totalLeuG = totals["leu"] ?: 0.0
+            if (body.usePersonal && (body.proteinTier == "muscle" || body.proteinTier == "cut") && totalProtG >= 45.0 && totalLeuG > 0.5 && maxSingleItemLeuG < 1.8) {
+                out.add(
+                    BioNudge(
+                        "Per-Meal Leucine",
+                        "Protein is spread across smaller items—clustering ~25–30g protein (paneer, eggs, whey, chicken, or tofu) in one meal hits the ~2.5g leucine MPS trigger."
+                    )
+                )
+            }
         }
 
         return out
@@ -1435,7 +1597,7 @@ object IfctMath {
 
         for (c in IfctConstants.CORE_MICROS) {
             if (c == "na") continue
-            val rda = getRdaInfo(c, totals[c] ?: 0.0, nutrientsByCode[c], profileKey, true)
+            val rda = getRdaInfo(c, totals[c] ?: 0.0, nutrientsByCode[c], profileKey, true, trpVal = totals["trp"] ?: 0.0)
             val target = rda?.rawTarget ?: continue
             if (target <= 0.0) continue
             targetByCode[c] = target
